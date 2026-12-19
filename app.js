@@ -140,7 +140,6 @@ const ICON = {
   update: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.3-4.3L4 8.5"/><path d="M4 4v4.5h4.5"/><path d="M4 13a8 8 0 0 0 14.3 4.3l1.7-1.8"/><path d="M20 20v-4.5h-4.5"/></svg>',
   settings: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>',
   check: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5.5 12.5 4 4 9-9"/></svg>',
-  grip: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>',
 };
 // Soft shapes for the tiles, in the spirit of the RECIPES covers.
 const BLOBS = {
@@ -165,7 +164,7 @@ function sessionRow(s, key) {
   const meta = sessionMeta(s, key);
   return `<li class="srow t-${s.type}${s.done ? " done" : ""}">
     <button class="check" data-toggle="${s.id}" aria-pressed="${s.done}" aria-label="${s.done ? "Ångra" : "Bocka av"} ${name}"><i>${ICON.check}</i></button>
-    <button class="srow-main" data-open="${s.id}"><span class="srow-name">${name}</span>${meta.text ? `<span class="srow-meta${meta.missed ? " missed" : ""}">${meta.text}</span>` : ""}<span class="grip" aria-hidden="true">${ICON.grip}</span></button>
+    <button class="srow-main" data-open="${s.id}"><span class="srow-name">${name}</span>${meta.text ? `<span class="srow-meta${meta.missed ? " missed" : ""}">${meta.text}</span>` : ""}<span class="mark" aria-hidden="true">›</span></button>
   </li>`;
 }
 const byType = (a, b) => TYPES.findIndex(t => t.id === a.type) - TYPES.findIndex(t => t.id === b.type);
@@ -303,13 +302,13 @@ function historyHtml() {
   }).join("")}</ul>`;
 }
 
-function render() {
-  const key = viewKey, monday = parseKey(key), week = weekFor(key), when = weekWhen(key);
-  const unplanned = week.sessions.filter(s => s.day === null).sort(byType);
-  const scroll = app.querySelector(".scroll");
-  const scrollTop = scroll && app.dataset.week === key ? scroll.scrollTop : 0;
-  app.dataset.week = key;
-  app.innerHTML = `
+// The start page: the week at a glance, today's sessions, the goals and the statistics.
+// The week's schedule, where sessions are moved between days, is its own view (see planHtml).
+let mode = "dash";
+const scrollMemo = {};
+function dashHtml(key, monday, week, when) {
+  const today = when === "current" ? week.sessions.filter(s => s.day === todayIndex()).sort(byType) : [];
+  return `
   <div class="gutter top-bar"><div class="wrap top">
     <h1 class="wordmark">WEEKLY</h1>
     <div class="nav-right">
@@ -326,27 +325,91 @@ function render() {
     ${when !== "current" ? '<button class="back-now" data-week="now">Till denna vecka</button>' : ""}
     ${tilesHtml(week)}
     ${weekComplete(week) ? '<p class="week-done">Alla veckans pass är klara.</p>' : ""}
+    ${planCardHtml(week, when)}
+    ${when === "current" ? `<h2 class="label">Idag</h2>${today.length ? `<ul class="today-list">${today.map(s => sessionRow(s, key)).join("")}</ul>` : '<p class="hint">Inget pass planerat idag.</p>'}` : ""}
     ${when !== "past" ? goalsHtml(week) : ""}
-    ${unplanned.length ? `<section class="drop-zone" data-drop="none"><div class="plan-head"><h2 class="label">${when === "past" ? "Utan dag" : "Att planera"}</h2>
-      ${when === "past" ? "" : '<button class="pill-btn" data-distribute>Fördela åt mig</button>'}</div>
-      ${when === "past" ? "" : '<p class="hint">Dra i greppet <span aria-hidden="true">⠿</span> för att flytta ett pass till en dag, eller tryck på passet och välj.</p>'}
-      <ul class="unplanned">${unplanned.map(s => sessionRow(s, key)).join("")}</ul></section>` : ""}
-    <h2 class="label">Veckan</h2>
-    <div class="days">${DAYS.map((name, i) => {
-      const list = week.sessions.filter(s => s.day === i).sort(byType);
-      const isToday = when === "current" && i === todayIndex();
-      return `<section class="day${isToday ? " is-today" : ""}" data-drop="${i}">
-        <div class="day-head"><span class="day-name">${name}</span><span class="day-date">${dayDate(monday, i)}</span>${isToday ? '<span class="today-tag">Idag</span>' : ""}
-          <button class="icon-btn add" data-add="${i}" aria-label="Lägg till pass på ${name.toLowerCase()}">${ICON.plus}</button></div>
-        ${list.length ? `<ul>${list.map(s => sessionRow(s, key)).join("")}</ul>` : '<p class="rest">Vila</p>'}
-      </section>`;
-    }).join("")}</div>
     ${statsHtml()}
     ${historyHtml()}
     <div class="bottom"></div>
   </div></div>`;
+}
+// The button into the schedule, with the week in miniature: one column per day, one dot per session.
+function planCardHtml(week, when) {
+  const open = week.sessions.filter(s => s.day === null && !s.done).length;
+  const sub = when === "past" ? "Se hur veckan blev" : open ? `${open} pass att planera` : "Alla pass har en dag";
+  return `<button class="plan-card" data-plan>
+    <span class="pc-head"><span><span class="pc-title">${when === "past" ? "Veckoschemat" : "Planera veckan"}</span><span class="pc-sub${open && when !== "past" ? " todo" : ""}">${sub}</span></span><span class="mark" aria-hidden="true">›</span></span>
+    <span class="pc-strip" aria-hidden="true">${DAYS_SHORT.map((d, i) => `<span class="pc-day${when === "current" && i === todayIndex() ? " today" : ""}"><span class="pc-d">${d.slice(0, 1)}</span><span class="pc-dots">${week.sessions.filter(s => s.day === i).sort(byType).map(s => `<i class="t-${s.type}${s.done ? " done" : ""}"></i>`).join("")}</span></span>`).join("")}</span>
+  </button>`;
+}
+// A session in the schedule: a small chip in its colour, filled when done. Tap opens it, drag moves it.
+function chipHtml(s, key) {
+  const name = TYPE[s.type].name, meta = sessionMeta(s, key);
+  return `<button class="chip t-${s.type}${s.done ? " done" : ""}${meta.missed ? " missed" : ""}" data-open="${s.id}" aria-label="${name}${meta.text ? `, ${meta.text.toLowerCase()}` : ""}">${s.done ? ICON.check : "<i></i>"}${name}</button>`;
+}
+function planHtml(key, monday, week, when) {
+  const unplanned = week.sessions.filter(s => s.day === null).sort(byType);
+  const canSpread = when !== "past" && unplanned.some(s => !s.done);
+  return `
+  <div class="gutter top-bar"><div class="wrap top plan-top">
+    <button class="icon-btn" data-plan-close aria-label="Stäng veckoschemat">${ICON.close}</button>
+    <div class="plan-title"><h1 tabindex="-1">Vecka ${isoWeek(monday)}</h1><p>${weekRange(monday)}</p></div>
+    <span class="plan-nav"><button class="icon-btn" data-shift="-1" aria-label="Föregående vecka">${ICON.prev}</button><button class="icon-btn" data-shift="1" aria-label="Nästa vecka">${ICON.next}</button></span>
+  </div></div>
+  <div class="scroll plan-scroll"><div class="wrap plan">
+    <section class="tray" data-drop="none">
+      <div class="tray-head"><h2>${when === "past" ? "Utan dag" : "Att planera"}</h2>${canSpread ? '<button class="pill-btn" data-distribute>Fördela åt mig</button>' : ""}</div>
+      ${unplanned.length ? `<div class="chips">${unplanned.map(s => chipHtml(s, key)).join("")}</div>` : '<p class="tray-empty">Alla pass har en dag.</p>'}
+    </section>
+    <div class="pdays">${DAYS_SHORT.map((d, i) => {
+      const list = week.sessions.filter(s => s.day === i).sort(byType);
+      const isToday = when === "current" && i === todayIndex();
+      return `<section class="pday${isToday ? " today" : ""}" data-drop="${i}" aria-label="${DAYS[i]} ${dayDate(monday, i)}">
+        <span class="pday-label"><b>${d}</b><small>${isToday ? "Idag" : addDays(monday, i).getDate()}</small></span>
+        <div class="chips">${list.length ? list.map(s => chipHtml(s, key)).join("") : '<span class="pday-rest">Vila</span>'}</div>
+        <button class="icon-btn add" data-add="${i}" aria-label="Lägg till pass på ${DAYS[i].toLowerCase()}">${ICON.plus}</button>
+      </section>`;
+    }).join("")}</div>
+    <p class="hint plan-hint">Dra ett pass till en dag. Tryck på det för att bocka av eller välja dag.</p>
+  </div></div>`;
+}
+function render() {
+  const key = viewKey, monday = parseKey(key), week = weekFor(key), when = weekWhen(key);
+  const old = app.querySelector(".scroll");
+  if (old && app.dataset.mode) scrollMemo[app.dataset.mode] = app.dataset.week === key ? old.scrollTop : 0;
+  const scrollTop = app.dataset.mode === mode && app.dataset.week === key ? (old ? old.scrollTop : 0) : mode === "dash" ? (scrollMemo.dash || 0) : 0;
+  app.dataset.week = key;
+  app.dataset.mode = mode;
+  app.innerHTML = mode === "plan" ? planHtml(key, monday, week, when) : dashHtml(key, monday, week, when);
   app.querySelector(".scroll").scrollTop = scrollTop;
 }
+// The schedule is a step in the browser history, so the phone's back gesture closes it too. The view always follows
+// history.state, also after a reload or a forward swipe.
+const planInHistory = () => !!(history.state && history.state.weeklyPlan);
+function showMode(next, focusSel) {
+  if (drag) dragEnd(false);
+  closeSheet(true);
+  hideToast();
+  mode = next;
+  render();
+  const el = app.querySelector(focusSel);
+  if (el) el.focus({ preventScroll: true });
+}
+function openPlan() {
+  if (mode === "plan") return;
+  if (!planInHistory()) history.pushState({ weeklyPlan: true }, "");
+  showMode("plan", ".plan-title h1");
+}
+function closePlan() {
+  if (mode !== "plan") return;
+  showMode("dash", "[data-plan]");
+  if (planInHistory()) history.back(); // popstate then finds the dashboard already shown
+}
+window.addEventListener("popstate", () => {
+  const next = planInHistory() ? "plan" : "dash";
+  if (next !== mode) showMode(next, next === "plan" ? ".plan-title h1" : "[data-plan]");
+});
+if (planInHistory()) mode = "plan";
 
 // ---------- Sheets ----------
 let sheetEl = null;
@@ -578,6 +641,8 @@ document.addEventListener("click", e => {
   if ("add" in d) return openAdd(Number(d.add));
   if ("shift" in d) { viewKey = dateKey(addDays(parseKey(viewKey), 7 * Number(d.shift))); return render(); }
   if ("week" in d) { viewKey = d.week === "now" ? todayKey() : d.week; closeSheet(true); return render(); }
+  if ("plan" in d) return openPlan();
+  if ("planClose" in d) return closePlan();
   if ("settings" in d) return openSettings();
   if ("update" in d) return updateApp(t);
   if ("close" in d) return closeSheet();
@@ -595,92 +660,91 @@ document.addEventListener("click", e => {
   if ("importConfirm" in d) return confirmImport();
 });
 document.addEventListener("change", e => { if (e.target.matches("[data-import]")) readImport(e.target); });
-document.addEventListener("keydown", e => { if (e.key === "Escape") closeSheet(); });
+document.addEventListener("keydown", e => { if (e.key !== "Escape") return; if (sheetEl) closeSheet(); else closePlan(); });
 
 // ---------- Drag and drop ----------
-// Drag a session by its grip (or with a mouse anywhere on it) to a day or back to "Att planera". On touch the rest
-// of the card needs a hold first, so a finger moving over it still scrolls. Pointer events cover touch, pen and mouse.
-const HOLD_MS = 350, SLOP = 8;
+// In the schedule a chip moves the moment the finger moves (chips take no scroll gestures, see touch-action in the CSS),
+// to a day or back to "Att planera". A tap without movement opens it. Pointer events cover touch, pen and mouse.
+const SLOP = { mouse: 4, pen: 6, touch: 10 };
 let drag = null, suppressClick = false, pendingRender = false;
 function dragStart(e) {
   if (drag) return; // One drag at a time; a second finger is ignored.
   suppressClick = false; // A new touch is never the tail of the last drag.
-  const row = e.target.closest(".srow-main");
-  if (!row || e.button > 0 || sheetEl) return;
-  const li = row.closest(".srow");
-  const instant = e.pointerType === "mouse" || !!e.target.closest(".grip");
-  drag = { id: row.dataset.open, key: app.dataset.week, li, x: e.clientX, y: e.clientY, active: false, over: null, pointer: e.pointerId, instant };
-  if (!instant) drag.timer = setTimeout(() => activateDrag(), HOLD_MS);
+  const chip = e.target.closest && e.target.closest(".plan .chip");
+  if (!chip || e.button > 0 || sheetEl) return;
+  drag = { id: chip.dataset.open, key: app.dataset.week, el: chip, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, active: false, over: null, pointer: e.pointerId, slop: SLOP[e.pointerType] || 6 };
 }
 function activateDrag() {
-  if (!drag) return;
-  const r = drag.li.getBoundingClientRect();
+  const r = drag.el.getBoundingClientRect();
   drag.active = true;
   drag.dx = drag.x - r.left; drag.dy = drag.y - r.top;
-  drag.ghost = drag.li.cloneNode(true);
+  drag.ghost = drag.el.cloneNode(true);
   drag.ghost.classList.add("drag-ghost");
+  drag.ghost.removeAttribute("data-open");
   drag.ghost.style.width = `${r.width}px`;
   document.body.appendChild(drag.ghost);
-  drag.li.classList.add("drag-source");
+  drag.el.classList.add("drag-source");
   document.body.classList.add("is-dragging");
-  // A target over the header for taking a session off its day, also when "Att planera" is not on screen.
-  drag.bar = document.createElement("div");
-  drag.bar.className = "unplan-drop";
-  drag.bar.dataset.drop = "none";
-  drag.bar.textContent = "Släpp här för ingen dag";
-  document.body.appendChild(drag.bar);
-  if (navigator.vibrate) navigator.vibrate(12);
+  hideToast();
+  if (navigator.vibrate) navigator.vibrate(10);
   moveGhost(drag.x, drag.y);
   autoScroll();
 }
 function moveGhost(x, y) {
   drag.x = x; drag.y = y;
-  drag.ghost.style.transform = `translate(${x - drag.dx}px, ${y - drag.dy}px) rotate(-1.5deg) scale(1.03)`;
+  drag.ghost.style.transform = `translate(${x - drag.dx}px, ${y - drag.dy}px) rotate(-3deg) scale(1.08)`;
   drag.ghost.style.visibility = "hidden";
   const under = document.elementFromPoint(x, y);
   drag.ghost.style.visibility = "";
-  const zone = under && under.closest("[data-drop]");
+  const zone = under && under.closest(".plan [data-drop]");
   if (zone !== drag.over) {
     if (drag.over) drag.over.classList.remove("drop-over");
     drag.over = zone;
     if (zone) zone.classList.add("drop-over");
   }
 }
-// Scrolls the page when a dragged session nears the top or bottom edge.
+// Scrolls the schedule when a chip nears the top or bottom edge, on phones too small to show the whole week.
 function autoScroll() {
   if (!drag || !drag.active) return;
-  const scroller = app.querySelector(".scroll"), r = scroller.getBoundingClientRect(), edge = 70;
+  const scroller = app.querySelector(".scroll"), r = scroller.getBoundingClientRect(), edge = 50;
   const speed = drag.y < r.top + edge ? -(r.top + edge - drag.y) / 4 : drag.y > r.bottom - edge ? (drag.y - (r.bottom - edge)) / 4 : 0;
-  if (speed) { scroller.scrollTop += speed; moveGhost(drag.x, drag.y); }
+  if (speed) { const before = scroller.scrollTop; scroller.scrollTop += speed; if (scroller.scrollTop !== before) moveGhost(drag.x, drag.y); }
   requestAnimationFrame(autoScroll);
 }
 function dragEnd(commit) {
   if (!drag) return;
-  clearTimeout(drag.timer);
   const d = drag;
   drag = null;
   if (!d.active) { if (pendingRender) { pendingRender = false; render(); } return; }
   suppressClick = true;
   setTimeout(() => { suppressClick = false; }, 400);
   d.ghost.remove();
-  d.bar.remove();
-  d.li.classList.remove("drag-source");
+  d.el.classList.remove("drag-source");
   document.body.classList.remove("is-dragging");
   if (d.over) d.over.classList.remove("drop-over");
-  if (!commit || !d.over) return;
-  const day = d.over.dataset.drop === "none" ? null : Number(d.over.dataset.drop);
+  const day = commit && d.over ? (d.over.dataset.drop === "none" ? null : Number(d.over.dataset.drop)) : undefined;
   const s = weekFor(d.key).sessions.find(x => x.id === d.id);
-  if (s && s.day !== day) move(d.key, d.id, day);
-  else if (pendingRender) render();
   pendingRender = false;
+  if (day !== undefined && s && s.day !== day) {
+    const was = { day: s.day, plan: s.plan };
+    move(d.key, d.id, day);
+    // Every move can be taken back, in case a swipe meant for scrolling caught a chip.
+    showToast(day === null ? `${TYPE[s.type].name} har ingen dag nu.` : `${TYPE[s.type].name} flyttat till ${DAYS[day].toLowerCase()}.`, () => change(d.key, week => {
+      const x = week.sessions.find(y => y.id === d.id);
+      if (x && x.day === day) { x.day = was.day; x.plan = was.plan; stampDone(d.key, x); }
+    }));
+    return;
+  }
+  render();
+  // Dropped where it came from after a short wobble: that was a tap.
+  if (commit && s && Math.hypot(d.x - d.x0, d.y - d.y0) < 16) openSession(d.id);
 }
 document.addEventListener("pointerdown", dragStart);
 const ours = e => drag && e.pointerId === drag.pointer;
 document.addEventListener("pointermove", e => {
   if (!ours(e)) return;
   if (!drag.active) {
-    if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) <= (drag.instant ? 4 : SLOP)) return;
-    if (!drag.instant) { clearTimeout(drag.timer); drag = null; return; }
+    if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) <= drag.slop) return;
     activateDrag();
   }
   e.preventDefault();
@@ -688,9 +752,9 @@ document.addEventListener("pointermove", e => {
 });
 document.addEventListener("pointerup", e => { if (ours(e)) dragEnd(true); });
 document.addEventListener("pointercancel", e => { if (ours(e)) dragEnd(false); });
-// Once a drag is under way the finger must not scroll the page; before that it may.
+// Once a drag is under way the finger must not scroll the page.
 document.addEventListener("touchmove", e => { if (drag && drag.active) e.preventDefault(); }, { passive: false });
-document.addEventListener("contextmenu", e => { if (e.target.closest && e.target.closest(".srow")) e.preventDefault(); });
+document.addEventListener("contextmenu", e => { if (e.target.closest && e.target.closest(".chip")) e.preventDefault(); });
 
 // Keep "today" right when the app is left open over midnight or reopened days later.
 let lastToday = todayKey() + todayIndex();

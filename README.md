@@ -9,7 +9,7 @@ Planera och bocka av veckans träning, för mobilen och i samma stil som RECIPES
 Live: https://simonjsv98.github.io/WO/
 
 - Varje vecka får sina pass från målen. Lägg dem på dagar med **+** eller genom att trycka på ett pass, och bocka av med ringen.
-- Håll inne ett pass och dra det till en dag, tillbaka till Att planera eller till fältet överst för ingen dag. Fördela åt mig lägger ut passen på dagarna som är kvar, med Ångra.
+- Startsidan visar veckans rutor, dagens pass, målen och statistiken. Kortet Planera veckan öppnar veckoschemat, där hela veckan syns på en skärm. Dra ett pass till en dag eller tillbaka till Att planera. Fördela åt mig lägger ut passen på dagarna som är kvar, med Ångra.
 - Nästa vecka börjar med passen på samma dagar som du planerade dem förra veckan.
 - Bockar du av ett pass som var planerat senare i veckan flyttas det till idag.
 - Målen per vecka ändras under inställningarna och gäller från den här veckan.
