@@ -181,6 +181,86 @@ function tilesHtml(week) {
   }).join("")}</div>`;
 }
 
+// ---------- Charts ----------
+// One small column chart per kind (small multiples), each titled, so identity never rests on colour alone.
+// Done sessions per week as columns, the week's target as a dashed reference line. The current week is drawn lighter.
+const CHART_WEEKS = 12;
+const chartKeys = () => Object.keys(state.weeks).filter(k => k <= todayKey()).sort().slice(-CHART_WEEKS);
+function chartSvg(type, keys) {
+  const W = Math.max(260, Math.min(600, document.documentElement.clientWidth - 40)), H = 132;
+  const left = 22, right = 44, top = 14, bottom = 22, plotW = W - left - right, plotH = H - top - bottom;
+  const weeks = keys.map(k => state.weeks[k]);
+  const done = weeks.map(w => doneCount(w, type)), targets = weeks.map(w => w.targets[type]);
+  const ymax = Math.max(1, ...done, ...targets);
+  const y = v => top + plotH - (v / ymax) * plotH;
+  const slot = plotW / keys.length, barW = Math.min(24, slot * 0.62);
+  const now = todayKey();
+  let out = `<line class="ch-grid" x1="${left}" x2="${left + plotW}" y1="${y(0)}" y2="${y(0)}"/>
+    <line class="ch-grid" x1="${left}" x2="${left + plotW}" y1="${y(ymax)}" y2="${y(ymax)}"/>
+    <text class="ch-tick" x="${left - 6}" y="${y(0) + 4}" text-anchor="end">0</text>
+    <text class="ch-tick" x="${left - 6}" y="${y(ymax) + 4}" text-anchor="end">${ymax}</text>`;
+  keys.forEach((k, i) => {
+    const cx = left + slot * (i + 0.5), v = done[i], current = k === now;
+    if (v > 0) {
+      const x = cx - barW / 2, yt = y(v), h = y(0) - yt, r = Math.min(4, h, barW / 2);
+      out += `<path class="ch-bar${current ? " current" : ""}" d="M${x} ${y(0)}V${yt + r}Q${x} ${yt} ${x + r} ${yt}H${x + barW - r}Q${x + barW} ${yt} ${x + barW} ${yt + r}V${y(0)}Z"/>`;
+    }
+    out += `<text class="ch-tick" x="${cx}" y="${H - 6}" text-anchor="middle">${isoWeek(parseKey(k))}</text>`;
+  });
+  // The target as a dashed step line over the weeks, named at its end.
+  const steps = targets.map((t, i) => `${i ? "L" : "M"}${left + slot * i} ${y(t)}H${left + slot * (i + 1)}`).join("");
+  out += `<path class="ch-ref" d="${steps}"/><text class="ch-ref-label" x="${left + plotW + 6}" y="${y(targets[targets.length - 1]) + 4}">Mål ${targets[targets.length - 1]}</text>`;
+  // Last value named on its cap.
+  const li = keys.length - 1;
+  if (done[li] > 0) out += `<text class="ch-val" x="${left + slot * (li + 0.5)}" y="${y(done[li]) - 5}" text-anchor="middle">${done[li]}</text>`;
+  // Hit areas: the whole slot, bigger than the bar, reachable by keyboard too.
+  keys.forEach((k, i) => {
+    const tip = `${done[i]} av ${targets[i]}|Vecka ${isoWeek(parseKey(k))}${k === now ? ", pågår" : ""}`;
+    out += `<rect class="ch-hit" x="${left + slot * i}" y="${top - 6}" width="${slot}" height="${plotH + 6}" tabindex="0" data-tip="${tip}" data-x="${left + slot * (i + 0.5)}" aria-label="${tip.replace("|", ", ")}"/>`;
+  });
+  return `<svg class="ch t-${type}" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="group" aria-label="${TYPE[type].name}, klara pass per vecka">${out}</svg>`;
+}
+function chartsHtml() {
+  const keys = chartKeys();
+  if (keys.length < 2) return "";
+  const shown = TYPES.filter(({ id }) => keys.some(k => state.weeks[k].targets[id] > 0 || doneCount(state.weeks[k], id) > 0));
+  if (!shown.length) return "";
+  return `<div class="charts">${shown.map(({ id, name }) => `<figure class="chart">
+      <figcaption><span class="dot t-${id}"></span>${name}<span class="ch-sub">klara pass per vecka</span></figcaption>
+      ${chartSvg(id, keys)}<div class="ch-tip" hidden><b></b><span></span></div></figure>`).join("")}
+    <details class="ch-table"><summary>Visa som tabell</summary><table>
+      <thead><tr><th>Vecka</th>${shown.map(t => `<th>${t.name}</th>`).join("")}</tr></thead>
+      <tbody>${keys.slice().reverse().map(k => `<tr><td>${isoWeek(parseKey(k))}${k === todayKey() ? " (pågår)" : ""}</td>${shown.map(t => `<td>${doneCount(state.weeks[k], t.id)} av ${state.weeks[k].targets[t.id]}</td>`).join("")}</tr>`).join("")}</tbody>
+    </table></details></div>`;
+}
+function showTip(hit) {
+  const fig = hit.closest(".chart"), tip = fig.querySelector(".ch-tip");
+  const [value, label] = hit.dataset.tip.split("|");
+  tip.querySelector("b").textContent = value;
+  tip.querySelector("span").textContent = label;
+  tip.hidden = false;
+  fig.querySelectorAll(".ch-hit.on").forEach(h => h.classList.remove("on"));
+  hit.classList.add("on");
+  const x = Number(hit.dataset.x), max = fig.clientWidth - tip.offsetWidth;
+  tip.style.left = `${Math.max(0, Math.min(max, x - tip.offsetWidth / 2))}px`;
+}
+function hideTips(fig) {
+  (fig ? [fig] : document.querySelectorAll(".chart")).forEach(f => { f.querySelector(".ch-tip").hidden = true; f.querySelectorAll(".ch-hit.on").forEach(h => h.classList.remove("on")); });
+}
+document.addEventListener("pointermove", e => { const hit = e.target.closest && e.target.closest(".ch-hit"); if (hit) showTip(hit); });
+// On touch a tap shows the tooltip (see the click handler) and a tap elsewhere hides it; leaving only hides for mouse and pen.
+document.addEventListener("pointerout", e => { if (e.pointerType === "touch") return; const fig = e.target.closest && e.target.closest(".chart"); if (fig && !fig.contains(e.relatedTarget)) hideTips(fig); });
+document.addEventListener("focusin", e => { if (e.target.classList && e.target.classList.contains("ch-hit")) showTip(e.target); });
+document.addEventListener("focusout", e => { if (e.target.classList && e.target.classList.contains("ch-hit")) hideTips(e.target.closest(".chart")); });
+let lastWidth = document.documentElement.clientWidth;
+window.addEventListener("resize", () => {
+  const w = document.documentElement.clientWidth;
+  if (w === lastWidth) return;
+  lastWidth = w;
+  // Redrawing mid-drag would pull the touched row out from under the finger; wait until the drag ends.
+  if (typeof drag !== "undefined" && drag) pendingRender = true; else render();
+});
+
 // Statistics over the weeks that are over. Extra sessions count, so a kind can pass 100 %.
 function statsHtml() {
   const now = todayKey();
@@ -198,7 +278,7 @@ function statsHtml() {
     return `<li class="t-${id}"><span class="stepper-name"><span class="dot"></span>${name}</span><span class="st-val">${done} av ${target} pass${pct ? ` · <b>${pct}</b>` : ""}</span></li>`;
   }).join("");
   const since = `Sedan vecka ${isoWeek(parseKey(keys[0]))}${parseKey(keys[0]).getFullYear() !== new Date().getFullYear() ? ` ${parseKey(keys[0]).getFullYear()}` : ""}, ${keys.length} ${keys.length === 1 ? "vecka" : "veckor"}`;
-  return `<h2 class="label">Statistik</h2><p class="hint">${since}. Den här veckan räknas när den är slut.</p>
+  return `<h2 class="label">Statistik</h2>${chartsHtml()}<p class="hint stats-hint">${since}. Den här veckan räknas när den är slut.</p>
     <ul class="stats">${rows}
       <li><span>Veckor med allt klart</span><span class="st-val">${complete} av ${keys.length}</span></li>
       <li><span>Klara veckor i rad</span><span class="st-val">${streak}</span></li>
@@ -246,14 +326,15 @@ function render() {
     ${tilesHtml(week)}
     ${weekComplete(week) ? '<p class="week-done">Alla veckans pass är klara.</p>' : ""}
     ${when !== "past" ? goalsHtml(week) : ""}
-    ${unplanned.length ? `<h2 class="label">${when === "past" ? "Utan dag" : "Att planera"}</h2>
-      ${when === "past" ? "" : '<p class="hint">Tryck på ett pass för att välja dag.</p>'}
-      <ul class="unplanned">${unplanned.map(s => sessionRow(s, key)).join("")}</ul>` : ""}
+    ${unplanned.length ? `<section class="drop-zone" data-drop="none"><div class="plan-head"><h2 class="label">${when === "past" ? "Utan dag" : "Att planera"}</h2>
+      ${when === "past" ? "" : '<button class="pill-btn" data-distribute>Fördela åt mig</button>'}</div>
+      ${when === "past" ? "" : '<p class="hint">Håll inne ett pass och dra det till en dag, eller tryck på det och välj.</p>'}
+      <ul class="unplanned">${unplanned.map(s => sessionRow(s, key)).join("")}</ul></section>` : ""}
     <h2 class="label">Veckan</h2>
     <div class="days">${DAYS.map((name, i) => {
       const list = week.sessions.filter(s => s.day === i).sort(byType);
       const isToday = when === "current" && i === todayIndex();
-      return `<section class="day${isToday ? " is-today" : ""}">
+      return `<section class="day${isToday ? " is-today" : ""}" data-drop="${i}">
         <div class="day-head"><span class="day-name">${name}</span><span class="day-date">${dayDate(monday, i)}</span>${isToday ? '<span class="today-tag">Idag</span>' : ""}
           <button class="icon-btn add" data-add="${i}" aria-label="Lägg till pass på ${name.toLowerCase()}">${ICON.plus}</button></div>
         ${list.length ? `<ul>${list.map(s => sessionRow(s, key)).join("")}</ul>` : '<p class="rest">Vila</p>'}
@@ -269,6 +350,7 @@ function render() {
 // ---------- Sheets ----------
 let sheetEl = null;
 function openSheet(html, cls = "") {
+  hideToast();
   // Redrawing an open sheet of the same kind keeps it in place, without the entry animation.
   if (sheetEl && sheetEl.dataset.kind === cls) { sheetEl.firstChild.innerHTML = html; return; }
   closeSheet(true);
@@ -397,6 +479,65 @@ function addSession(key, type, day) {
     else week.sessions.push({ id: newId(type), type, day, plan: day, done: false, doneAt: null });
   });
 }
+// Spreads sessions over the given days: fewest sessions per day first, never two of a kind on one day,
+// and Styrka and Kondition not on neighbouring days of the same kind when it can be avoided.
+// Returns a Map of session -> day, or null when no day is free of that kind.
+function spread(todo, days, placed) {
+  const out = new Map(), at = s => out.has(s) ? out.get(s) : s.day;
+  const all = [...placed, ...todo];
+  for (const s of todo) {
+    const others = all.filter(x => x !== s && at(x) !== null && at(x) !== undefined);
+    const free = days.filter(d => !others.some(x => x.type === s.type && at(x) === d));
+    if (!free.length) { out.set(s, null); continue; }
+    const score = d => others.filter(x => at(x) === d).length * 10 + d * 0.01
+      + (s.type !== "rehab" && others.some(x => x.type === s.type && Math.abs(at(x) - d) === 1) ? 30 : 0);
+    out.set(s, free.reduce((a, d) => (score(d) < score(a) ? d : a), free[0]));
+  }
+  return out;
+}
+// "Fördela åt mig": the plan (which later weeks copy) is spread over the whole week; in the current week the session
+// itself goes on the planned day when that is still ahead, otherwise on one of the days left.
+function distribute(key) {
+  const when = weekWhen(key), first = when === "current" ? todayIndex() : 0;
+  const all = [0, 1, 2, 3, 4, 5, 6], left = all.filter(d => d >= first);
+  const moved = [];
+  let unplaced = 0;
+  change(key, week => {
+    const todo = week.sessions.filter(s => s.day === null && !s.done).sort(byType);
+    const placed = week.sessions.filter(s => s.day !== null);
+    const plans = spread(todo, all, placed.map(x => ({ type: x.type, day: x.plan ?? x.day })));
+    const ahead = todo.filter(s => plans.get(s) !== null && plans.get(s) >= first);
+    ahead.forEach(s => { s.day = plans.get(s); });
+    const rest = todo.filter(s => !ahead.includes(s));
+    const days = spread(rest, left, week.sessions.filter(x => x.day !== null && !rest.includes(x)));
+    for (const s of todo) {
+      if (!ahead.includes(s)) s.day = days.get(s);
+      s.plan = plans.get(s) ?? s.day;
+      if (s.day === null) unplaced++;
+      else moved.push([s.id, s.day]);
+    }
+  });
+  if (!moved.length && !unplaced) return;
+  const text = unplaced ? `${unplaced} pass fick ingen dag, det finns inte plats kvar i veckan.` : "Passen är fördelade.";
+  // Ångra takes back only what this did, and only where it still stands.
+  showToast(text, moved.length ? () => change(key, week => {
+    for (const [id, day] of moved) { const s = week.sessions.find(x => x.id === id); if (s && s.day === day && !s.done) s.day = s.plan = null; }
+  }) : null);
+}
+let toastEl = null, toastTimer = null, toastUndo = null;
+function showToast(text, undo) {
+  hideToast();
+  toastUndo = undo;
+  toastEl = document.createElement("div");
+  toastEl.className = "toast";
+  toastEl.setAttribute("role", "status");
+  toastEl.innerHTML = `<span></span>${undo ? '<button data-undo>Ångra</button>' : ""}`;
+  toastEl.querySelector("span").textContent = text;
+  document.body.appendChild(toastEl);
+  toastTimer = setTimeout(hideToast, 6000);
+}
+function hideToast() { clearTimeout(toastTimer); if (toastEl) toastEl.remove(); toastEl = null; toastUndo = null; }
+
 function stepTarget(type, step) {
   const n = clampTarget(state.targets[type] + step);
   if (n === state.targets[type]) return;
@@ -421,6 +562,10 @@ async function updateApp(button) {
 }
 
 document.addEventListener("click", e => {
+  if (suppressClick) { suppressClick = false; e.preventDefault(); e.stopPropagation(); return; }
+  const hit = e.target.closest && e.target.closest(".ch-hit");
+  if (hit) return showTip(hit);
+  hideTips();
   const t = e.target.closest("button, a");
   if (!t) { if (e.target === sheetEl) closeSheet(); return; }
   // A sheet on its way out ignores taps, so a quick second tap cannot hit what slides under the finger.
@@ -444,10 +589,102 @@ document.addEventListener("click", e => {
   if ("addType" in d) { closeSheet(); return addSession(d.key, d.addType, Number(d.day)); }
   if ("target" in d) return stepTarget(d.target, Number(d.step));
   if ("export" in d) return exportData();
+  if ("distribute" in d) return distribute(app.dataset.week);
+  if ("undo" in d) { const u = toastUndo; hideToast(); return u && u(); }
   if ("importConfirm" in d) return confirmImport();
 });
 document.addEventListener("change", e => { if (e.target.matches("[data-import]")) readImport(e.target); });
 document.addEventListener("keydown", e => { if (e.key === "Escape") closeSheet(); });
+
+// ---------- Drag and drop ----------
+// Hold a session for a moment, then drag it to a day (or back to "Att planera"). Before the hold completes,
+// moving the finger scrolls as usual. Works with touch, pen and mouse through pointer events.
+const HOLD_MS = 350, SLOP = 8;
+let drag = null, suppressClick = false, pendingRender = false;
+function dragStart(e) {
+  if (drag) return; // One drag at a time; a second finger is ignored.
+  suppressClick = false; // A new touch is never the tail of the last drag.
+  const row = e.target.closest(".srow-main");
+  if (!row || e.button > 0 || sheetEl) return;
+  const li = row.closest(".srow");
+  drag = { id: row.dataset.open, key: app.dataset.week, li, x: e.clientX, y: e.clientY, active: false, over: null, pointer: e.pointerId };
+  drag.timer = setTimeout(() => activateDrag(), HOLD_MS);
+}
+function activateDrag() {
+  if (!drag) return;
+  const r = drag.li.getBoundingClientRect();
+  drag.active = true;
+  drag.dx = drag.x - r.left; drag.dy = drag.y - r.top;
+  drag.ghost = drag.li.cloneNode(true);
+  drag.ghost.classList.add("drag-ghost");
+  drag.ghost.style.width = `${r.width}px`;
+  document.body.appendChild(drag.ghost);
+  drag.li.classList.add("drag-source");
+  document.body.classList.add("is-dragging");
+  // A target over the header for taking a session off its day, also when "Att planera" is not on screen.
+  drag.bar = document.createElement("div");
+  drag.bar.className = "unplan-drop";
+  drag.bar.dataset.drop = "none";
+  drag.bar.textContent = "Släpp här för ingen dag";
+  document.body.appendChild(drag.bar);
+  if (navigator.vibrate) navigator.vibrate(12);
+  moveGhost(drag.x, drag.y);
+  autoScroll();
+}
+function moveGhost(x, y) {
+  drag.x = x; drag.y = y;
+  drag.ghost.style.transform = `translate(${x - drag.dx}px, ${y - drag.dy}px) rotate(-1.5deg)`;
+  drag.ghost.style.visibility = "hidden";
+  const under = document.elementFromPoint(x, y);
+  drag.ghost.style.visibility = "";
+  const zone = under && under.closest("[data-drop]");
+  if (zone !== drag.over) {
+    if (drag.over) drag.over.classList.remove("drop-over");
+    drag.over = zone;
+    if (zone) zone.classList.add("drop-over");
+  }
+}
+// Scrolls the page when a dragged session nears the top or bottom edge.
+function autoScroll() {
+  if (!drag || !drag.active) return;
+  const scroller = app.querySelector(".scroll"), r = scroller.getBoundingClientRect(), edge = 70;
+  const speed = drag.y < r.top + edge ? -(r.top + edge - drag.y) / 4 : drag.y > r.bottom - edge ? (drag.y - (r.bottom - edge)) / 4 : 0;
+  if (speed) { scroller.scrollTop += speed; moveGhost(drag.x, drag.y); }
+  requestAnimationFrame(autoScroll);
+}
+function dragEnd(commit) {
+  if (!drag) return;
+  clearTimeout(drag.timer);
+  const d = drag;
+  drag = null;
+  if (!d.active) { if (pendingRender) { pendingRender = false; render(); } return; }
+  suppressClick = true;
+  setTimeout(() => { suppressClick = false; }, 400);
+  d.ghost.remove();
+  d.bar.remove();
+  d.li.classList.remove("drag-source");
+  document.body.classList.remove("is-dragging");
+  if (d.over) d.over.classList.remove("drop-over");
+  if (!commit || !d.over) return;
+  const day = d.over.dataset.drop === "none" ? null : Number(d.over.dataset.drop);
+  const s = weekFor(d.key).sessions.find(x => x.id === d.id);
+  if (s && s.day !== day) move(d.key, d.id, day);
+  else if (pendingRender) render();
+  pendingRender = false;
+}
+document.addEventListener("pointerdown", dragStart);
+const ours = e => drag && e.pointerId === drag.pointer;
+document.addEventListener("pointermove", e => {
+  if (!ours(e)) return;
+  if (!drag.active) { if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > SLOP) { clearTimeout(drag.timer); drag = null; } return; }
+  e.preventDefault();
+  moveGhost(e.clientX, e.clientY);
+});
+document.addEventListener("pointerup", e => { if (ours(e)) dragEnd(true); });
+document.addEventListener("pointercancel", e => { if (ours(e)) dragEnd(false); });
+// Once a drag is under way the finger must not scroll the page; before that it may.
+document.addEventListener("touchmove", e => { if (drag && drag.active) e.preventDefault(); }, { passive: false });
+document.addEventListener("contextmenu", e => { if (e.target.closest && e.target.closest(".srow")) e.preventDefault(); });
 
 // Keep "today" right when the app is left open over midnight or reopened days later.
 let lastToday = todayKey() + todayIndex();

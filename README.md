@@ -9,10 +9,11 @@ Planera och bocka av veckans träning, för mobilen och i samma stil som RECIPES
 Live: https://simonjsv98.github.io/WO/
 
 - Varje vecka får sina pass från målen. Lägg dem på dagar med **+** eller genom att trycka på ett pass, och bocka av med ringen.
+- Håll inne ett pass och dra det till en dag, tillbaka till Att planera eller till fältet överst för ingen dag. Fördela åt mig lägger ut passen på dagarna som är kvar, med Ångra.
 - Nästa vecka börjar med passen på samma dagar som du planerade dem förra veckan.
 - Bockar du av ett pass som var planerat senare i veckan flyttas det till idag.
 - Målen per vecka ändras under inställningarna och gäller från den här veckan.
-- Varje vecka sparas, även veckor då appen inte öppnades, och varje avbockat pass får sitt datum. Statistik över veckorna som är slut visas längst ner.
+- Varje vecka sparas, även veckor då appen inte öppnades, och varje avbockat pass får sitt datum. Statistik över veckorna som är slut visas längst ner, med ett stapeldiagram per sort över de senaste 12 veckorna.
 - Allt sparas i webbläsaren på telefonen. Under inställningarna kan du spara en säkerhetskopia som fil och läsa in den igen.
 
 Tidigare appar som ligger kvar bredvid:
