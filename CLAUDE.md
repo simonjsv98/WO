@@ -1,0 +1,30 @@
+# CLAUDE.md
+
+Keep this file current. When the workflow, the structure or a standing preference changes, update it in the same change.
+
+## Workflow
+
+- The app is served by GitHub Pages from `main` (`.github/workflows/pages.yml`). Finish changes in the session and merge them to `main`, so the app updates. No pull request is needed.
+- Before replacing something larger, save the current `main` as a backup branch named `backup/<name>-YYYY-MM-DD`.
+- Check changes in a phone-width browser (390 px) with Playwright before merging.
+- Talk to Simon in Swedish. The app's text is Swedish.
+
+## What the app is
+
+The app is called Weekly (the repo and the address are still WO). Its icon is an abstract picture of flow in the RECIPES manner: flat pink on red, a calm round shape followed by soft oval slices that grow thinner and shorter, after a reference photo Simon sent. Simon chose the simple round shape and soft slices.
+
+A simple weekly planner for training, built like RECIPES (`simonjsv98/recipes`): one static page, plain JavaScript, no build, the same colours, font and calm rows.
+
+- Each week has a target number of sessions per kind: Styrka 2 (focus on the back), Kondition 2 (20 minutes), Rehab 5 (changeable under Inställningar). Simon's goals and reasons for each kind (`detail` and `why` in `TYPES`) are shown under "Målen" on the start page (current and later weeks) and in each session's sheet, to keep him motivated. Keep them in his words. Sessions are only ticked off; they hold no exercises or notes. Simon chose this.
+- Sessions are placed on weekdays. A new week takes each session's planned day (`plan`) from the latest earlier week. Ticking off a session that is unplanned or planned later this week moves its `day` to today but keeps `plan`.
+- Every week from the first one used up to the current week is stored (`fillWeeks`, on start and when the app comes back the next day), also weeks when the app was never opened, so they count as 0 in the statistics. Simon wants every week kept for trends later. Weeks ahead are only stored once something in them changes.
+- A ticked-off session has `doneAt`, the date it was done (its day in that week, or today when it has no day).
+- Each week keeps its own `targets`, so statistics judge it by the targets that applied then.
+- "Statistik" on the start page covers the weeks that are over: done of target per kind (extra sessions count), weeks with everything done and complete weeks in a row (the current week adds to the streak once it is complete).
+- Data lives in localStorage under `wo.vecka.v1`, and the app asks for persistent storage. Inställningar has "Spara säkerhetskopia" (a JSON file, through the share sheet on the phone) and "Läs in säkerhetskopia" (replaces everything after a confirmation).
+
+## Structure
+
+- `index.html` holds the styles; `app.js` holds the data, rendering and actions.
+- `sw.js` replaces the service worker the previous app installed and removes itself; `app.js` also unregisters it and deletes the old `wo-*` caches. The app itself has no service worker; the refresh button in the header reloads the files.
+- The Pages workflow also serves two earlier apps: `tom/` (the previous training app, built from `backup/tom-app-2026-12-19`) and `odla/` (the garden app ODLA, copied from `backup/odla-2026-12-19`). Both keep their data, since they share the origin.

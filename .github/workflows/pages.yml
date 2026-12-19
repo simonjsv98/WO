@@ -1,8 +1,13 @@
 name: Publicera till GitHub Pages
 
+# The app itself needs no build: the files in the repo root are served as they are.
+# Two earlier apps are kept and served beside it:
+# - tom/: the previous training app (Vite + React), built from the branch backup/tom-app-2026-12-19.
+# - odla/: the garden app ODLA that used to be on main, copied as it is from backup/odla-2026-12-19.
+
 on:
   push:
-    branches: [main, claude/charming-rubin-ppchre]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -19,16 +24,34 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: backup/tom-app-2026-12-19
+          path: tom-src
+      - uses: actions/checkout@v4
+        with:
+          ref: backup/odla-2026-12-19
+          path: odla-src
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
-      - run: npm test
-      - run: npm run build
+          cache-dependency-path: tom-src/package-lock.json
+      - name: Bygg den gamla appen
+        working-directory: tom-src
+        run: npm ci && npm run build
+      - name: Samla sidan
+        run: |
+          mkdir _site
+          cp index.html app.js sw.js manifest.webmanifest apple-touch-icon.png icon-512.png _site/
+          cp -r tom-src/dist _site/tom
+          # The old app registers ./sw.js; without the file it simply runs without offline support.
+          rm -f _site/tom/sw.js
+          mkdir _site/odla
+          cp odla-src/index.html odla-src/scene.js odla-src/landet.json odla-src/omgivning.json odla-src/apple-touch-icon.png _site/odla/
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: dist
+          path: _site
 
   deploy:
     needs: build

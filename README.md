@@ -1,39 +1,29 @@
-# WO
+# Weekly
 
-En träningsapp för mobilen byggd kring månadsfaser: fyra veckor i taget, där varje pass går från uppvärmning via kraftutveckling och styrka till finisher och nedvarvning.
+Planera och bocka av veckans träning, för mobilen och i samma stil som RECIPES:
 
-Appen ligger på https://simonjsv98.github.io/WO/ och går att lägga till på hemskärmen.
+- **Styrka** 2 pass i veckan, fokus på ryggen – för att klara mycket arbete vid ladan utan att överanstränga mig.
+- **Kondition** 2 pass i veckan, 20 minuter – för mer ork och hälsa på lång sikt.
+- **Rehab** 5 pass i veckan – för mindre smärta i vardagen och möjligheten att göra det jag vill i framtiden.
 
-| Idag | Pass | Alternativ | Du |
-| --- | --- | --- | --- |
-| ![Idag](docs/idag.png) | ![Loggning av set](docs/pass.png) | ![Byte av övning](docs/alternativ.png) | ![Mått och statistik](docs/du.png) |
+Live: https://simonjsv98.github.io/WO/
 
-## Funktioner
+- Varje vecka får sina pass från målen. Lägg dem på dagar med **+** eller genom att trycka på ett pass, och bocka av med ringen.
+- Nästa vecka börjar med passen på samma dagar som du planerade dem förra veckan.
+- Bockar du av ett pass som var planerat senare i veckan flyttas det till idag.
+- Målen per vecka ändras under inställningarna och gäller från den här veckan.
+- Varje vecka sparas, även veckor då appen inte öppnades, och varje avbockat pass får sitt datum. Statistik över veckorna som är slut visas längst ner.
+- Allt sparas i webbläsaren på telefonen. Under inställningarna kan du spara en säkerhetskopia som fil och läsa in den igen.
 
-- **Eget upplägg.** Välj gym eller hemma, två till fyra pass i veckan och vilka veckodagar du tränar. Upplägget går att ändra mitt i en fas.
-- **Faser på fyra veckor.** Tre faser (Grund, Styrka, Kraft) med olika övningar, set och repetitioner. När en fas är klar går du vidare till nästa.
-- **Idag.** Visar dagens pass eller vilodag, veckans planerade och avklarade pass och dina fästa mått. Ett missat pass flyttas fram till nästa träningsdag.
-- **Guidade pass.** Fem block per pass, med styrkan upplagd i supersets. Logga vikt och repetitioner per set, få förra passets vikter som förslag och en vilotimer som startar när du bockar av ett set.
-- **Alternativ till varje övning.** Lättare, liknande och svårare varianter med samma rörelsemönster. Byt före eller under passet; bytet gäller resten av fasen.
-- **Timers** för intervaller, varje minut och max antal varv, med ljud, vibration och varvräknare.
-- **Resultat.** Efter passet visas tid, set, personbästa som slogs och märken för första passet och veckor i rad.
-- **Du.** Logga kroppsvikt och andra mått, fäst dem som höjdpunkter, och följ pass, tid, lyft vikt, personbästa och maxlyft per övning över tid.
-- **Fungerar offline.** All data sparas lokalt i webbläsaren och kan exporteras och importeras som fil.
+Tidigare appar som ligger kvar bredvid:
 
-## Kom igång
+- `tom/` – den förra träningsappen (faser, supersets, övningsbyten). Koden finns på grenen `backup/tom-app-2026-12-19`.
+- `odla/` – trädgårdsappen ODLA som låg på `main` innan. Koden finns på grenen `backup/odla-2026-12-19`.
+
+## Utveckling
+
+Inget byggsteg: `index.html` (stil) och `app.js` (allt annat) publiceras som de är.
 
 ```bash
-npm install
-npm run dev      # utvecklingsserver
-npm test         # enhetstester
-npm run build    # produktionsbygge i dist/
+python3 -m http.server   # öppna http://localhost:8000/
 ```
-
-Varje push till huvudgrenen bygger, testar och publicerar appen till GitHub Pages.
-
-## Struktur
-
-- `src/data/exercises.ts` – övningar med rörelsemönster och nivå, som styr vilka alternativ som erbjuds.
-- `src/data/programs.ts` – faserna. En fas anger en övning per plats (gym och hemma), och veckans pass byggs från det.
-- `src/lib/` – lagring, schema, statistik, timerlogik och formatering.
-- `src/screens/` och `src/components/` – gränssnittet.

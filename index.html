@@ -1,20 +1,180 @@
 <!doctype html>
 <html lang="sv">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#0e0f0d" />
-    <meta name="description" content="WO – träningsapp med månadsprogram för styrka, kraft, kondition och rörlighet." />
-    <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="apple-mobile-web-app-title" content="WO" />
-    <link rel="manifest" href="./manifest.webmanifest" />
-    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
-    <link rel="apple-touch-icon" href="./icon-180.png" />
-    <title>WO – Träning</title>
-  </head>
-  <body>
-    <div id="root"></div>
-    <script type="module" src="/src/main.tsx"></script>
-  </body>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Weekly</title>
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Weekly">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#F3F2EF">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600&display=swap">
+<style>
+/* Same look as RECIPES: warm paper background, Google Sans, colour tiles, calm rows with hairlines. */
+:root {
+  --bg: #F3F2EF; --surface: #FBFAF8; --ink: #1B1A18; --muted: #7A776F; --line: #DEDCD6;
+  --red: #E63B1F; --pink: #FFC9D6; --blush: #FFE3EA; --brown: #4A2212; --yellow: #F9E27D;
+  --font: "Google Sans", -apple-system, "Segoe UI", Roboto, sans-serif;
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+html { background: var(--bg); }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 18px; line-height: 1.45; overflow: hidden; -webkit-text-size-adjust: 100%; }
+[hidden] { display: none !important; }
+button, a { font: inherit; color: inherit; }
+button { background: none; border: 0; padding: 0; cursor: pointer; text-align: left; -webkit-tap-highlight-color: transparent; }
+button:disabled { cursor: default; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+h1, h2, p, ul { margin: 0; padding: 0; list-style: none; }
+.gutter { padding-left: max(20px, env(safe-area-inset-left, 0px)); padding-right: max(20px, env(safe-area-inset-right, 0px)); }
+.wrap { max-width: 600px; margin-inline: auto; width: 100%; }
+#app { height: 100%; display: flex; flex-direction: column; }
+.scroll { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+
+/* Header. iOS 26 blurs the top edge of home screen apps unless a fixed, opaque, full-width element sits there. */
+body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: max(env(safe-area-inset-top, 0px), 2px); background: var(--bg); z-index: 30; }
+.top-bar { position: fixed; top: 0; left: 0; right: 0; z-index: 2; padding-top: env(safe-area-inset-top, 0px); background: var(--bg); border-bottom: 1px solid var(--line); }
+.top-bar + .scroll { margin-top: calc(57px + env(safe-area-inset-top, 0px)); }
+.top { display: flex; align-items: center; justify-content: space-between; min-height: 56px; }
+.wordmark { font: 600 1.15rem/1 var(--font); letter-spacing: .04em; }
+.nav-right { display: flex; gap: 2px; margin-right: -10px; }
+.icon-btn { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: var(--ink); border-radius: 22px; }
+.icon-btn svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.icon-btn:disabled { opacity: .25; }
+.icon-btn.updating svg { animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Week switcher */
+.week-head { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; padding-block: 22px 4px; }
+.week-head .icon-btn:first-child { margin-left: -10px; }
+.week-head .icon-btn:last-child { margin-right: -10px; justify-self: end; }
+.week-title { text-align: center; font: 600 1.6rem/1.15 var(--font); }
+.week-dates { text-align: center; color: var(--muted); font-size: .95rem; margin-top: 2px; }
+.back-now { display: block; margin: 6px auto 0; min-height: 36px; padding: 0 14px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); font-size: .9rem; font-weight: 500; }
+
+/* Tiles: one per kind of session, in the RECIPES cover colours. */
+.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; padding-top: 18px; }
+.tile { position: relative; overflow: hidden; border-radius: 18px; padding: 14px 14px 12px; min-height: 128px; display: flex; flex-direction: column; justify-content: flex-end; }
+.tile svg.blob { position: absolute; top: -18%; right: -22%; width: 78%; opacity: .95; }
+.tile-count { position: relative; font: 600 1.9rem/1 var(--font); font-variant-numeric: tabular-nums; }
+.tile-count small { font-size: .55em; font-weight: 500; opacity: .8; }
+.tile-name { position: relative; font-size: .92rem; font-weight: 500; margin-top: 4px; }
+.pips { position: relative; display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+.pip { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid currentColor; opacity: .7; }
+.pip.on { background: currentColor; opacity: 1; }
+.t-styrka { --c: var(--red); --on: var(--blush); }
+.t-kondition { --c: var(--brown); --on: var(--yellow); }
+.t-rehab { --c: var(--pink); --on: var(--brown); }
+.tile { background: var(--c); color: var(--on); }
+.week-done { margin-top: 14px; padding: 14px 16px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); font-weight: 500; }
+
+/* Days */
+.label { margin-top: 34px; padding-bottom: 10px; font: 600 1.25rem/1.2 var(--font); }
+.label + .hint { margin-top: -6px; padding-bottom: 10px; color: var(--muted); font-size: .9rem; }
+.day { border-top: 1px solid var(--line); padding-block: 6px 8px; }
+.days .day:last-child { border-bottom: 1px solid var(--line); }
+.day-head { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.day-name { font-weight: 500; font-size: 1.05rem; }
+.day-date { color: var(--muted); font-size: .9rem; }
+.today-tag { font-size: .78rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--red); }
+.day-head .add { margin-left: auto; margin-right: -10px; }
+.day.is-today { background: linear-gradient(to right, transparent, transparent); }
+.rest { color: var(--muted); font-size: .95rem; padding: 0 0 6px; }
+
+/* A session: a round check on the left, the rest of the row opens the sheet. */
+.srow { display: flex; align-items: center; gap: 12px; min-height: 52px; }
+.check { flex: none; width: 44px; height: 44px; margin-left: -6px; display: flex; align-items: center; justify-content: center; }
+.check i { width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--c); display: flex; align-items: center; justify-content: center; transition: background .15s, transform .2s var(--ease); }
+.t-rehab .check i { border-color: #E89AAE; }
+.check svg { width: 17px; height: 17px; fill: none; stroke: var(--on); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; opacity: 0; transition: opacity .15s; }
+.srow.done .check i { background: var(--c); border-color: var(--c); }
+.srow.done .check svg { opacity: 1; }
+.check:active i { transform: scale(.88); }
+.srow-main { flex: 1; min-width: 0; min-height: 48px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.srow-name { font-size: 1.08rem; }
+.srow.done .srow-name { color: var(--muted); }
+.srow-meta { font-size: .85rem; color: var(--muted); margin-left: auto; white-space: nowrap; }
+.srow-meta.missed { color: #B8361C; }
+.mark { color: var(--muted); flex: none; }
+.unplanned .srow { border-top: 1px solid var(--line); }
+.unplanned .srow:last-child { border-bottom: 1px solid var(--line); }
+
+/* Earlier weeks */
+.history button { display: flex; align-items: center; justify-content: space-between; gap: 14px; width: 100%; min-height: 60px; padding-block: 10px; border-top: 1px solid var(--line); }
+.history li:last-child button { border-bottom: 1px solid var(--line); }
+.history .h-text { display: flex; flex-direction: column; }
+.history .h-meta { font-size: .85rem; color: var(--muted); margin-top: 2px; }
+.history .h-ok { font-size: .85rem; font-weight: 500; color: var(--red); white-space: nowrap; }
+.stats li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; border-top: 1px solid var(--line); }
+.stats li:last-child { border-bottom: 1px solid var(--line); }
+.stats .st-val { color: var(--muted); font-size: .95rem; text-align: right; font-variant-numeric: tabular-nums; }
+.stats .st-val b { color: var(--ink); font-weight: 500; }
+.file-btn { cursor: pointer; margin-top: 10px; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; pointer-events: none; }
+.file-btn { position: relative; }
+.note .big-btn { margin-top: 12px; }
+.goals li { display: flex; gap: 12px; padding-block: 12px; border-top: 1px solid var(--line); }
+.goals li:last-child { border-bottom: 1px solid var(--line); }
+.goals .dot { margin-top: 6px; flex: none; }
+.goals b { font-weight: 500; }
+.g-what { color: var(--muted); font-size: .92rem; }
+.g-why { display: block; margin-top: 2px; font-size: .95rem; line-height: 1.4; }
+.sheet-why { margin-top: 12px; padding: 12px 14px; border-radius: 12px; background: var(--bg); font-size: .95rem; line-height: 1.4; }
+.bottom { height: calc(48px + env(safe-area-inset-bottom, 0px)); }
+.foot-link { display: block; margin-top: 28px; color: var(--muted); font-size: .9rem; text-align: center; }
+
+/* Sheet */
+.sheet-wrap { position: fixed; inset: 0; z-index: 20; background: rgba(10, 10, 8, .4); display: flex; align-items: flex-end; justify-content: center; animation: fade-in .2s ease-out; }
+.sheet { background: var(--surface); width: 100%; max-width: 600px; max-height: 88%; overflow-y: auto; border-radius: 14px 14px 0 0; padding-bottom: calc(18px + env(safe-area-inset-bottom, 0px)); animation: sheet-in .32s var(--ease); }
+.sheet-wrap.closing { animation: fade-out .2s ease-in forwards; pointer-events: none; }
+.sheet-wrap.closing .sheet { animation: sheet-out .2s ease-in forwards; }
+.sheet .top { min-height: 60px; }
+.sheet-title { font: 500 1.15rem/1.2 var(--font); }
+.sheet-sub { color: var(--muted); font-size: .92rem; margin-top: -6px; }
+.sheet-label { font-size: .8rem; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); margin: 22px 0 10px; }
+.big-btn { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 56px; margin-top: 18px; border-radius: 28px; background: var(--c, var(--ink)); color: var(--on, var(--surface)); font-size: 1.05rem; font-weight: 500; text-align: center; transition: transform .16s var(--ease); }
+.big-btn.ghost { background: transparent; color: var(--ink); border: 1.5px solid var(--line); }
+.big-btn:active { transform: scale(.98); }
+.day-picks { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.day-pick { min-height: 48px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); text-align: center; font-size: .95rem; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.15; }
+.day-pick small { font-size: .75rem; color: var(--muted); }
+.day-pick[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--surface); }
+.day-pick[aria-pressed="true"] small { color: inherit; opacity: .7; }
+.text-btn { display: block; margin: 22px auto 0; min-height: 44px; padding: 0 14px; color: #B8361C; font-size: .95rem; font-weight: 500; }
+.type-picks { display: flex; flex-direction: column; gap: 10px; margin-top: 6px; }
+.type-pick { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 64px; padding: 0 18px; border-radius: 16px; background: var(--c); color: var(--on); transition: transform .16s var(--ease); }
+.type-pick:active { transform: scale(.98); }
+.type-pick b { font-size: 1.1rem; font-weight: 600; }
+.type-pick span { font-size: .88rem; opacity: .85; }
+.stepper { display: flex; align-items: center; justify-content: space-between; min-height: 60px; border-top: 1px solid var(--line); }
+.stepper:last-of-type { border-bottom: 1px solid var(--line); }
+.stepper-name { display: flex; align-items: center; gap: 10px; font-size: 1.05rem; }
+.dot { width: 14px; height: 14px; border-radius: 50%; background: var(--c); }
+.stepper-ctrl { display: flex; align-items: center; gap: 4px; }
+.stepper-ctrl .icon-btn { border: 1px solid var(--line); background: var(--bg); width: 40px; height: 40px; }
+.stepper-val { min-width: 34px; text-align: center; font-size: 1.1rem; font-weight: 500; font-variant-numeric: tabular-nums; }
+.note { color: var(--muted); font-size: .9rem; margin-top: 12px; }
+.sheet .link-row { display: flex; justify-content: space-between; align-items: center; min-height: 52px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); text-decoration: none; margin-top: 24px; }
+
+@keyframes fade-in { from { opacity: 0; } }
+@keyframes fade-out { to { opacity: 0; } }
+@keyframes sheet-in { from { transform: translateY(100%); } }
+@keyframes sheet-out { to { transform: translateY(100%); } }
+@media (hover: hover) { .srow-main:hover .mark { transform: translateX(3px); } .mark { transition: transform .2s var(--ease); } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+@media (max-width: 350px) { .tile-count { font-size: 1.55rem; } .tile { padding-inline: 11px; } .tile-name { font-size: .82rem; } }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="app.js"></script>
+</body>
 </html>
