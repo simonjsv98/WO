@@ -40,6 +40,7 @@ Colours: Simon chose the scheme "Ultraviolett, lime & persika" (violet #5B3DF5 f
   - The newer clock wins, so devices are assumed to have the right time.
 
   Reviews found data loss with simpler rules (week-level last-write-wins, `gone` always winning, a tick lost to a move or to Ångra on another device). Keep the scratch tests for those cases: e2e6 and e2e7 with a mocked GitHub, and rev4 with simulated devices.
+When a repo is connected, a status pill in the header (and smaller under the date in the schedule) shows the cloud at a glance, as Simon asked: a green dot "Sparat", yellow "Sparar" (a change waiting or being sent), red "Lokalt" (only on the phone for now: no net, GitHub busy or an error). A tap opens Molnet in Inställningar. Without a cloud it is hidden.
 A failed request or a busy GitHub (rate limit, 5xx) waits quietly ("Ingen anslutning", "GitHub hinner inte"); a refusal from GitHub (expired key, no access) shows a banner on the start page that opens Inställningar with "Byt nyckel eller repo" open. Never send anything when no repo is connected.
 - Removing the home screen app on iOS deletes its data, and Safari and the home screen app keep separate data; the cloud is what protects against both. Do not tell Simon to remove and re-add the app without saying so.
 - Data lives in localStorage under `wo.vecka.v1`, and the app asks for persistent storage. Inställningar has "Spara säkerhetskopia" (a JSON file, through the share sheet on the phone) and "Läs in säkerhetskopia" (replaces everything after a confirmation).

@@ -356,6 +356,7 @@ function dashHtml(key, monday, week, when) {
   <div class="gutter top-bar"><div class="wrap top">
     <h1 class="wordmark">WEEKLY</h1>
     <div class="nav-right">
+      ${syncBadgeHtml()}
       <button class="icon-btn" data-update aria-label="Uppdatera appen">${ICON.update}</button>
       <button class="icon-btn" data-settings aria-label="Inställningar">${ICON.settings}</button>
     </div>
@@ -398,7 +399,7 @@ function planHtml(key, monday, week, when) {
   return `
   <div class="gutter top-bar"><div class="wrap top plan-top">
     <button class="icon-btn" data-plan-close aria-label="Stäng veckoschemat">${ICON.close}</button>
-    <div class="plan-title"><h1 tabindex="-1">Vecka ${isoWeek(monday)}</h1><p>${weekRange(monday)}</p></div>
+    <div class="plan-title"><h1 tabindex="-1">Vecka ${isoWeek(monday)}</h1><p>${weekRange(monday)}${syncBadgeHtml(true)}</p></div>
     <span class="plan-nav"><button class="icon-btn" data-shift="-1" aria-label="Föregående vecka">${ICON.prev}</button><button class="icon-btn" data-shift="1" aria-label="Nästa vecka">${ICON.next}</button></span>
   </div></div>
   <div class="scroll plan-scroll"><div class="wrap plan">
@@ -583,6 +584,7 @@ function scheduleSync() {
   if (!cloud) return;
   clearTimeout(syncTimer);
   syncTimer = setTimeout(() => { syncTimer = null; syncNow(); }, 1500);
+  showSyncBadge();
 }
 const toB64 = str => { const bytes = new TextEncoder().encode(str); let bin = ""; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(bin); };
 const fromB64 = b64 => new TextDecoder().decode(Uint8Array.from(atob(b64.replace(/\s/g, "")), c => c.charCodeAt(0)));
@@ -696,6 +698,7 @@ async function syncNow() {
   if (syncing) { syncAgain = true; return; }
   clearTimeout(syncTimer); syncTimer = null;
   syncing = true;
+  showSyncBadge();
   const conf = cloud;
   try {
     for (let attempt = 0; ; attempt++) {
@@ -752,7 +755,26 @@ function cloudBannerHtml() {
   if (!cloudProblem()) return "";
   return `<button class="cloud-banner" data-cloud-open><b>Sparas inte i molnet.</b> ${esc(cloud.error)}</button>`;
 }
+// The cloud at a glance in the header: green when the cloud has everything, yellow while saving,
+// red when the changes are only on the phone for now. Hidden when no cloud is connected.
+function syncState() {
+  if (!cloud) return null;
+  if (syncing) return ["busy", "Sparar"];
+  if (cloud.error) return ["local", "Lokalt"];
+  if (syncTimer || !cloud.at) return ["busy", "Sparar"];
+  return ["ok", "Sparat"];
+}
+const SYNC_HELP = { ok: "Allt är sparat i molnet", busy: "Sparar i molnet", local: "Sparat bara i telefonen just nu" };
+function syncBadgeHtml(small = false) {
+  const st = syncState();
+  if (!st) return "";
+  return `<button class="sync${small ? " small" : ""} ${st[0]}" data-sync aria-label="${SYNC_HELP[st[0]]}. Visa molnet."><i aria-hidden="true"></i>${st[1]}</button>`;
+}
+function showSyncBadge() {
+  app.querySelectorAll("[data-sync]").forEach(el => { el.outerHTML = syncBadgeHtml(el.classList.contains("small")); });
+}
 function showCloudStatus() {
+  showSyncBadge();
   const el = sheetEl && sheetEl.querySelector("[data-cloud-status]");
   if (el) { el.textContent = cloudStatusText(); el.classList.toggle("bad", !!(cloud && cloudProblem())); }
   const banner = app.querySelector(".cloud-banner"), html = cloudBannerHtml();
@@ -980,6 +1002,7 @@ document.addEventListener("click", e => {
     return disconnectCloud();
   }
   if ("cloudOpen" in d) return openSettings();
+  if ("sync" in d) { openSettings(); const el = sheetEl && sheetEl.querySelector("[data-cloud-status]"); if (el) el.scrollIntoView({ block: "center" }); return; }
 });
 document.addEventListener("change", e => { if (e.target.matches("[data-import]")) readImport(e.target); });
 document.addEventListener("keydown", e => { if (e.key !== "Escape") return; if (sheetEl) closeSheet(); else closePlan(); });
