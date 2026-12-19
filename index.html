@@ -12,14 +12,14 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="theme-color" content="#F3F2EF">
+<meta name="theme-color" content="#F3F2F7">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600&display=swap">
 <style>
-/* Same look as RECIPES: warm paper background, Google Sans, colour tiles, calm rows with hairlines. */
+/* Built like RECIPES (Google Sans, colour tiles, calm rows with hairlines), in Simon's chosen scheme: ultraviolet, lime and peach. */
 :root {
-  --bg: #F3F2EF; --surface: #FBFAF8; --ink: #1B1A18; --muted: #7A776F; --line: #DEDCD6;
-  --red: #E63B1F; --pink: #FFC9D6; --blush: #FFE3EA; --brown: #4A2212; --yellow: #F9E27D;
+  --bg: #F3F2F7; --surface: #FCFCFF; --ink: #16132B; --muted: #77748A; --line: #E0DEEA;
+  --violet: #5B3DF5; --lime: #D4F25A; --peach: #FFB38A; --alert: #D2452B;
   --font: "Google Sans", -apple-system, "Segoe UI", Roboto, sans-serif;
   --ease: cubic-bezier(.2, .8, .2, 1);
   color-scheme: light;
@@ -70,9 +70,11 @@ body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: 
 .pips { position: relative; display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
 .pip { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid currentColor; opacity: .7; }
 .pip.on { background: currentColor; opacity: 1; }
-.t-styrka { --c: var(--red); --on: var(--blush); }
-.t-kondition { --c: var(--brown); --on: var(--yellow); }
-.t-rehab { --c: var(--pink); --on: var(--brown); }
+/* --c fills the tile, --on is the text on it, --blob the shape on the tile, --ring a shade that reads on the light background. */
+.t-styrka { --c: var(--violet); --on: #F1EEFF; --blob: var(--lime); --ring: var(--violet); }
+.t-kondition { --c: var(--lime); --on: #1F2405; --blob: var(--violet); --ring: #7E9E12; }
+.t-rehab { --c: var(--peach); --on: #3A1606; --blob: var(--violet); --ring: #E8834F; }
+.blob path, .blob circle { fill: var(--blob); }
 .tile { background: var(--c); color: var(--on); }
 .week-done { margin-top: 14px; padding: 14px 16px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); font-weight: 500; }
 
@@ -84,7 +86,7 @@ body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: 
 .day-head { display: flex; align-items: center; gap: 10px; min-height: 44px; }
 .day-name { font-weight: 500; font-size: 1.05rem; }
 .day-date { color: var(--muted); font-size: .9rem; }
-.today-tag { font-size: .78rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--red); }
+.today-tag { font-size: .78rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--violet); }
 .day-head .add { margin-left: auto; margin-right: -10px; }
 .day.is-today { background: linear-gradient(to right, transparent, transparent); }
 .rest { color: var(--muted); font-size: .95rem; padding: 0 0 6px; }
@@ -92,8 +94,7 @@ body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: 
 /* A session: a round check on the left, the rest of the row opens the sheet. */
 .srow { display: flex; align-items: center; gap: 12px; min-height: 52px; }
 .check { flex: none; width: 44px; height: 44px; margin-left: -6px; display: flex; align-items: center; justify-content: center; }
-.check i { width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--c); display: flex; align-items: center; justify-content: center; transition: background .15s, transform .2s var(--ease); }
-.t-rehab .check i { border-color: #E89AAE; }
+.check i { width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--ring); display: flex; align-items: center; justify-content: center; transition: background .15s, transform .2s var(--ease); }
 .check svg { width: 17px; height: 17px; fill: none; stroke: var(--on); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; opacity: 0; transition: opacity .15s; }
 .srow.done .check i { background: var(--c); border-color: var(--c); }
 .srow.done .check svg { opacity: 1; }
@@ -102,7 +103,7 @@ body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: 
 .srow-name { font-size: 1.08rem; }
 .srow.done .srow-name { color: var(--muted); }
 .srow-meta { font-size: .85rem; color: var(--muted); margin-left: auto; white-space: nowrap; }
-.srow-meta.missed { color: #B8361C; }
+.srow-meta.missed { color: var(--alert); }
 .mark { color: var(--muted); flex: none; }
 .unplanned .srow { border-top: 1px solid var(--line); }
 .unplanned .srow:last-child { border-bottom: 1px solid var(--line); }
@@ -112,7 +113,7 @@ body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: 
 .history li:last-child button { border-bottom: 1px solid var(--line); }
 .history .h-text { display: flex; flex-direction: column; }
 .history .h-meta { font-size: .85rem; color: var(--muted); margin-top: 2px; }
-.history .h-ok { font-size: .85rem; font-weight: 500; color: var(--red); white-space: nowrap; }
+.history .h-ok { font-size: .85rem; font-weight: 500; color: var(--violet); white-space: nowrap; }
 .stats li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; border-top: 1px solid var(--line); }
 .stats li:last-child { border-bottom: 1px solid var(--line); }
 .stats .st-val { color: var(--muted); font-size: .95rem; text-align: right; font-variant-numeric: tabular-nums; }
@@ -148,7 +149,7 @@ body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: 
 .day-pick small { font-size: .75rem; color: var(--muted); }
 .day-pick[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--surface); }
 .day-pick[aria-pressed="true"] small { color: inherit; opacity: .7; }
-.text-btn { display: block; margin: 22px auto 0; min-height: 44px; padding: 0 14px; color: #B8361C; font-size: .95rem; font-weight: 500; }
+.text-btn { display: block; margin: 22px auto 0; min-height: 44px; padding: 0 14px; color: var(--alert); font-size: .95rem; font-weight: 500; }
 .type-picks { display: flex; flex-direction: column; gap: 10px; margin-top: 6px; }
 .type-pick { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 64px; padding: 0 18px; border-radius: 16px; background: var(--c); color: var(--on); transition: transform .16s var(--ease); }
 .type-pick:active { transform: scale(.98); }
@@ -157,7 +158,7 @@ body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: 
 .stepper { display: flex; align-items: center; justify-content: space-between; min-height: 60px; border-top: 1px solid var(--line); }
 .stepper:last-of-type { border-bottom: 1px solid var(--line); }
 .stepper-name { display: flex; align-items: center; gap: 10px; font-size: 1.05rem; }
-.dot { width: 14px; height: 14px; border-radius: 50%; background: var(--c); }
+.dot { width: 14px; height: 14px; border-radius: 50%; background: var(--ring); }
 .stepper-ctrl { display: flex; align-items: center; gap: 4px; }
 .stepper-ctrl .icon-btn { border: 1px solid var(--line); background: var(--bg); width: 40px; height: 40px; }
 .stepper-val { min-width: 34px; text-align: center; font-size: 1.1rem; font-weight: 500; font-variant-numeric: tabular-nums; }

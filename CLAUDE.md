@@ -11,9 +11,11 @@ Keep this file current. When the workflow, the structure or a standing preferenc
 
 ## What the app is
 
-The app is called Weekly (the repo and the address are still WO). Its icon is an abstract picture of flow in the RECIPES manner: flat pink on red, a calm round shape followed by soft oval slices that grow thinner and shorter, after a reference photo Simon sent. Simon chose the simple round shape and soft slices.
+The app is called Weekly (the repo and the address are still WO). Its icon is an abstract picture of flow in the RECIPES manner: flat lime on ultraviolet, a calm round shape followed by soft oval slices that grow thinner and shorter, after a reference photo Simon sent. Simon chose the simple round shape and soft slices.
 
-A simple weekly planner for training, built like RECIPES (`simonjsv98/recipes`): one static page, plain JavaScript, no build, the same colours, font and calm rows.
+A simple weekly planner for training, built like RECIPES (`simonjsv98/recipes`): one static page, plain JavaScript, no build, the same font, tiles and calm rows.
+
+Colours: Simon chose the scheme "Ultraviolett, lime & persika" (violet #5B3DF5 for Styrka, lime #D4F25A for Kondition, peach #FFB38A for Rehab) out of several, wanting a current look with contrasting hues rather than shades of one colour. Each kind sets `--c`, `--on`, `--blob` and `--ring` in `index.html`; `--ring` is a darker shade for rings and dots so pale colours read on the light background.
 
 - Each week has a target number of sessions per kind: Styrka 2 (focus on the back), Kondition 2 (20 minutes), Rehab 5 (changeable under Inställningar). Simon's goals and reasons for each kind (`detail` and `why` in `TYPES`) are shown under "Målen" on the start page (current and later weeks) and in each session's sheet, to keep him motivated. Keep them in his words. Sessions are only ticked off; they hold no exercises or notes. Simon chose this.
 - Sessions are placed on weekdays. A new week takes each session's planned day (`plan`) from the latest earlier week. Ticking off a session that is unplanned or planned later this week moves its `day` to today but keeps `plan`.

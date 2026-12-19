@@ -143,9 +143,9 @@ const ICON = {
 };
 // Soft shapes for the tiles, in the spirit of the RECIPES covers.
 const BLOBS = {
-  styrka: '<svg class="blob" viewBox="0 0 200 200" aria-hidden="true"><path fill="#FFC9D6" d="M46 120C38 86 58 52 94 46c34-6 62 16 66 48 4 30-14 58-44 66-30 8-62-8-70-40Z"/></svg>',
-  kondition: '<svg class="blob" viewBox="0 0 200 200" aria-hidden="true"><path fill="#F9E27D" d="M40 132c0-40 30-74 70-80 18-3 22 14 8 22-24 14-36 34-38 60-1 14-40 14-40-2Z"/><circle fill="#F9E27D" cx="140" cy="70" r="22"/></svg>',
-  rehab: '<svg class="blob" viewBox="0 0 200 200" aria-hidden="true"><path fill="#4A2212" d="M120 40c-38 4-66 36-62 74 4 36 36 60 70 54 12-2 22-8 30-16-30 2-56-18-60-48-3-26 6-50 22-64Z"/></svg>',
+  styrka: '<svg class="blob" viewBox="0 0 200 200" aria-hidden="true"><path d="M46 120C38 86 58 52 94 46c34-6 62 16 66 48 4 30-14 58-44 66-30 8-62-8-70-40Z"/></svg>',
+  kondition: '<svg class="blob" viewBox="0 0 200 200" aria-hidden="true"><path d="M40 132c0-40 30-74 70-80 18-3 22 14 8 22-24 14-36 34-38 60-1 14-40 14-40-2Z"/><circle cx="140" cy="70" r="22"/></svg>',
+  rehab: '<svg class="blob" viewBox="0 0 200 200" aria-hidden="true"><path d="M120 40c-38 4-66 36-62 74 4 36 36 60 70 54 12-2 22-8 30-16-30 2-56-18-60-48-3-26 6-50 22-64Z"/></svg>',
 };
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
