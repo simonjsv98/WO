@@ -214,6 +214,7 @@ body.is-dragging, body.is-dragging * { cursor: grabbing; -webkit-user-select: no
 .heat-nums p { display: flex; flex-direction: column; gap: 2px; padding: 12px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); }
 .heat-nums b { font: 600 1.5rem/1.1 var(--font); font-variant-numeric: tabular-nums; }
 .heat-nums span { color: var(--muted); font-size: .8rem; line-height: 1.25; hyphens: auto; }
+.heat-empty { margin: -4px 0 12px; }
 .heat-row { display: flex; }
 .heat-days { flex: none; }
 .heat-scroll { flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
@@ -265,7 +266,6 @@ body.is-dragging, body.is-dragging * { cursor: grabbing; -webkit-user-select: no
 .stepper-ctrl .icon-btn { border: 1px solid var(--line); background: var(--bg); width: 40px; height: 40px; }
 .stepper-val { min-width: 34px; text-align: center; font-size: 1.1rem; font-weight: 500; font-variant-numeric: tabular-nums; }
 .note { color: var(--muted); font-size: .9rem; margin-top: 12px; }
-.sheet .link-row { display: flex; justify-content: space-between; align-items: center; min-height: 52px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); text-decoration: none; margin-top: 24px; }
 
 /* The cloud */
 .field { display: flex; flex-direction: column; gap: 4px; margin-top: 12px; font-size: .88rem; color: var(--muted); }

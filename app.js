@@ -361,7 +361,6 @@ function heatHtml() {
   // By the day it was done, and only days that have come: a tick in a week ahead waits until its day.
   for (const k of stored) for (const x of state.weeks[k].sessions) if (x.done && x.doneAt && x.doneAt <= today) (perDay[x.doneAt] = perDay[x.doneAt] || []).push(x.type);
   const total = Object.values(perDay).reduce((n, l) => n + l.length, 0), days = Object.keys(perDay).length;
-  if (!total) return "";
   const span = Math.round((parseKey(now) - parseKey(first)) / 6048e5) + 1;
   // Enough weeks to fill the width; more than fit scroll sideways, with the day letters standing still.
   const fit = Math.floor((Math.min(600, document.documentElement.clientWidth - 40) - 20 + 3) / HEAT_STEP);
@@ -405,6 +404,7 @@ function heatHtml() {
       <p><b>${days}</b><span>${days === 1 ? "träningsdag" : "träningsdagar"}</span></p>
       <p><b>${avg === null ? best : fmt(avg)}</b><span>${avg === null ? "bästa veckan" : "pass per vecka i snitt"}</span></p>
     </div>
+    ${total ? "" : '<p class="hint heat-empty">Bocka av ett pass så fylls kalendern på, en ruta per dag.</p>'}
     <figure class="chart heat">
       <figcaption class="sr-only">Klara pass per dag sedan vecka ${isoWeek(parseKey(first))}. Siffrorna per dag finns i tabellen.</figcaption>
       <div class="heat-row"><svg class="heat-days" width="20" height="${H}" aria-hidden="true">${labels}</svg><div class="heat-scroll" style="max-width:${left + fit * HEAT_STEP}px"><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true">${out}</svg></div></div>
@@ -600,8 +600,7 @@ function openSettings(keepTyped = false) {
     <p class="note" style="margin-top:0">Allt sparas i telefonens webbläsare. Spara en kopia ibland, till exempel i Filer eller iCloud, så finns historiken kvar om telefonen byts eller webbläsaren rensas.</p>
     <button class="big-btn ghost" data-export>Spara säkerhetskopia</button>
     <label class="big-btn ghost file-btn">Läs in säkerhetskopia<input type="file" accept="application/json,.json" data-import class="visually-hidden"></label>
-    <p class="note" data-import-msg hidden></p>
-    <a class="link-row" href="tom/" target="_blank" rel="noopener"><span>Gamla träningsappen</span><span class="mark" aria-hidden="true">›</span></a>`, "settings");
+    <p class="note" data-import-msg hidden></p>`, "settings");
   if (keep) [...sheetEl.querySelectorAll("[data-cloud-repo], [data-cloud-token], .cloud-change")].forEach((el, i) => { if (i < keep.length) el.tagName === "DETAILS" ? (el.open = keep[i]) : (el.value = keep[i]); });
 }
 let pendingImport = null;
