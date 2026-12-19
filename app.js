@@ -778,6 +778,25 @@ const cloudFieldsHtml = repo => `<label class="field"><span>Repo</span><input da
     <p class="note">Skapa nyckeln på <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com/settings/personal-access-tokens</a>. Välj <i>Only select repositories</i> med bara det här repot, och under Permissions <i>Contents: Read and write</i>. Ge den inte tillgång till andra repon.</p>
     <button class="big-btn" data-cloud-connect>Anslut</button>
     <p class="note" data-cloud-msg aria-live="polite" hidden></p>`;
+// The repo answered 404: ask GitHub who the key belongs to and which repos it may use, to say what to change.
+async function whyNotFound(repo, token) {
+  const plain = new CloudError("Hittar inte repot, eller så får nyckeln inte komma åt det.");
+  const get = async path => {
+    try {
+      const r = await fetch(`https://api.github.com${path}`, { cache: "no-store", headers: { Accept: "application/vnd.github+json", Authorization: `Bearer ${token}`, "X-GitHub-Api-Version": "2022-11-28" } });
+      return r.ok ? await r.json() : null;
+    } catch (e) { return null; }
+  };
+  const user = await get("/user");
+  if (!user || !user.login) return plain;
+  const [owner, name] = repo.split("/");
+  if (user.login.toLowerCase() !== owner.toLowerCase()) return new CloudError(`Nyckeln hör till kontot ${user.login}, men repot ligger under ${owner}. Skriv repot som ${user.login}/${name}, eller skapa nyckeln på rätt konto.`);
+  const list = await get("/user/repos?per_page=100&affiliation=owner");
+  if (!Array.isArray(list)) return plain;
+  const priv = list.filter(r => r.private).map(r => r.name);
+  if (!priv.length) return new CloudError(`Nyckeln fungerar men har inte fått tillgång till något privat repo. Skapa en ny nyckel och välj Only select repositories → ${name}.`);
+  return new CloudError(`Nyckeln fungerar men kommer bara åt ${priv.join(", ")}, inte ${name}. Kontrollera att repot heter just ${name}, eller skapa en ny nyckel med ${name} vald.`);
+}
 // Checks the repo and the key before anything is saved: the repo has to exist, be private and be reachable.
 async function connectCloud(button) {
   const box = sheetEl, msg = box.querySelector("[data-cloud-msg]");
@@ -789,6 +808,7 @@ async function connectCloud(button) {
   button.disabled = true; say("Kontrollerar …");
   try {
     const res = await gh({ repo, token }, "");
+    if (res.status === 404) throw await whyNotFound(repo, token);
     if (!res.ok) throw cloudFail(res);
     const info = await res.json();
     if (!info.private) throw new CloudError("Repot är publikt. Gör det privat på GitHub först, så att ingen annan kan läsa din data.");
