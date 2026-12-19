@@ -140,6 +140,7 @@ const ICON = {
   update: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.3-4.3L4 8.5"/><path d="M4 4v4.5h4.5"/><path d="M4 13a8 8 0 0 0 14.3 4.3l1.7-1.8"/><path d="M20 20v-4.5h-4.5"/></svg>',
   settings: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>',
   check: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5.5 12.5 4 4 9-9"/></svg>',
+  grip: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>',
 };
 // Soft shapes for the tiles, in the spirit of the RECIPES covers.
 const BLOBS = {
@@ -164,7 +165,7 @@ function sessionRow(s, key) {
   const meta = sessionMeta(s, key);
   return `<li class="srow t-${s.type}${s.done ? " done" : ""}">
     <button class="check" data-toggle="${s.id}" aria-pressed="${s.done}" aria-label="${s.done ? "Ångra" : "Bocka av"} ${name}"><i>${ICON.check}</i></button>
-    <button class="srow-main" data-open="${s.id}"><span class="srow-name">${name}</span>${meta.text ? `<span class="srow-meta${meta.missed ? " missed" : ""}">${meta.text}</span>` : ""}<span class="mark" aria-hidden="true">›</span></button>
+    <button class="srow-main" data-open="${s.id}"><span class="srow-name">${name}</span>${meta.text ? `<span class="srow-meta${meta.missed ? " missed" : ""}">${meta.text}</span>` : ""}<span class="grip" aria-hidden="true">${ICON.grip}</span></button>
   </li>`;
 }
 const byType = (a, b) => TYPES.findIndex(t => t.id === a.type) - TYPES.findIndex(t => t.id === b.type);
@@ -328,7 +329,7 @@ function render() {
     ${when !== "past" ? goalsHtml(week) : ""}
     ${unplanned.length ? `<section class="drop-zone" data-drop="none"><div class="plan-head"><h2 class="label">${when === "past" ? "Utan dag" : "Att planera"}</h2>
       ${when === "past" ? "" : '<button class="pill-btn" data-distribute>Fördela åt mig</button>'}</div>
-      ${when === "past" ? "" : '<p class="hint">Håll inne ett pass och dra det till en dag, eller tryck på det och välj.</p>'}
+      ${when === "past" ? "" : '<p class="hint">Dra i greppet <span aria-hidden="true">⠿</span> för att flytta ett pass till en dag, eller tryck på passet och välj.</p>'}
       <ul class="unplanned">${unplanned.map(s => sessionRow(s, key)).join("")}</ul></section>` : ""}
     <h2 class="label">Veckan</h2>
     <div class="days">${DAYS.map((name, i) => {
@@ -597,8 +598,8 @@ document.addEventListener("change", e => { if (e.target.matches("[data-import]")
 document.addEventListener("keydown", e => { if (e.key === "Escape") closeSheet(); });
 
 // ---------- Drag and drop ----------
-// Hold a session for a moment, then drag it to a day (or back to "Att planera"). Before the hold completes,
-// moving the finger scrolls as usual. Works with touch, pen and mouse through pointer events.
+// Drag a session by its grip (or with a mouse anywhere on it) to a day or back to "Att planera". On touch the rest
+// of the card needs a hold first, so a finger moving over it still scrolls. Pointer events cover touch, pen and mouse.
 const HOLD_MS = 350, SLOP = 8;
 let drag = null, suppressClick = false, pendingRender = false;
 function dragStart(e) {
@@ -607,8 +608,9 @@ function dragStart(e) {
   const row = e.target.closest(".srow-main");
   if (!row || e.button > 0 || sheetEl) return;
   const li = row.closest(".srow");
-  drag = { id: row.dataset.open, key: app.dataset.week, li, x: e.clientX, y: e.clientY, active: false, over: null, pointer: e.pointerId };
-  drag.timer = setTimeout(() => activateDrag(), HOLD_MS);
+  const instant = e.pointerType === "mouse" || !!e.target.closest(".grip");
+  drag = { id: row.dataset.open, key: app.dataset.week, li, x: e.clientX, y: e.clientY, active: false, over: null, pointer: e.pointerId, instant };
+  if (!instant) drag.timer = setTimeout(() => activateDrag(), HOLD_MS);
 }
 function activateDrag() {
   if (!drag) return;
@@ -633,7 +635,7 @@ function activateDrag() {
 }
 function moveGhost(x, y) {
   drag.x = x; drag.y = y;
-  drag.ghost.style.transform = `translate(${x - drag.dx}px, ${y - drag.dy}px) rotate(-1.5deg)`;
+  drag.ghost.style.transform = `translate(${x - drag.dx}px, ${y - drag.dy}px) rotate(-1.5deg) scale(1.03)`;
   drag.ghost.style.visibility = "hidden";
   const under = document.elementFromPoint(x, y);
   drag.ghost.style.visibility = "";
@@ -676,7 +678,11 @@ document.addEventListener("pointerdown", dragStart);
 const ours = e => drag && e.pointerId === drag.pointer;
 document.addEventListener("pointermove", e => {
   if (!ours(e)) return;
-  if (!drag.active) { if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > SLOP) { clearTimeout(drag.timer); drag = null; } return; }
+  if (!drag.active) {
+    if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) <= (drag.instant ? 4 : SLOP)) return;
+    if (!drag.instant) { clearTimeout(drag.timer); drag = null; return; }
+    activateDrag();
+  }
   e.preventDefault();
   moveGhost(e.clientX, e.clientY);
 });
