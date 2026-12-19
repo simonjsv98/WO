@@ -288,6 +288,7 @@ function showTip(hit) {
   // In the calendar, which scrolls sideways, the square's place on screen is what counts.
   const r = hit.getBoundingClientRect(), x = hit.closest(".heat-scroll") ? r.left + r.width / 2 - fig.getBoundingClientRect().left : Number(hit.dataset.x), max = fig.clientWidth - tip.offsetWidth;
   tip.style.left = `${Math.max(0, Math.min(max, x - tip.offsetWidth / 2))}px`;
+  if (hit.closest(".heat-scroll")) tip.style.top = `${r.top - fig.getBoundingClientRect().top - tip.offsetHeight - 8}px`;
 }
 function hideTips(fig) {
   (fig ? [fig] : document.querySelectorAll(".chart")).forEach(f => { f.querySelector(".ch-tip").hidden = true; f.querySelectorAll(".ch-hit.on").forEach(h => h.classList.remove("on")); });
@@ -297,6 +298,7 @@ document.addEventListener("pointermove", e => { const hit = e.target.closest && 
 document.addEventListener("pointerout", e => { if (e.pointerType === "touch") return; const fig = e.target.closest && e.target.closest(".chart"); if (fig && !fig.contains(e.relatedTarget)) hideTips(fig); });
 document.addEventListener("focusin", e => { if (e.target.classList && e.target.classList.contains("ch-hit")) showTip(e.target); });
 document.addEventListener("focusout", e => { if (e.target.classList && e.target.classList.contains("ch-hit")) hideTips(e.target.closest(".chart")); });
+document.addEventListener("scroll", e => { if (e.target.classList && e.target.classList.contains("heat-scroll")) hideTips(e.target.closest(".chart")); }, { capture: true, passive: true });
 let lastWidth = document.documentElement.clientWidth;
 window.addEventListener("resize", () => {
   const w = document.documentElement.clientWidth;
@@ -356,7 +358,8 @@ function heatHtml() {
   if (!stored.length) return "";
   const now = todayKey(), today = dateKey(new Date()), first = stored[0];
   const perDay = {};
-  for (const k of stored) for (const x of state.weeks[k].sessions) if (x.done && x.doneAt) (perDay[x.doneAt] = perDay[x.doneAt] || []).push(x.type);
+  // By the day it was done, and only days that have come: a tick in a week ahead waits until its day.
+  for (const k of stored) for (const x of state.weeks[k].sessions) if (x.done && x.doneAt && x.doneAt <= today) (perDay[x.doneAt] = perDay[x.doneAt] || []).push(x.type);
   const total = Object.values(perDay).reduce((n, l) => n + l.length, 0), days = Object.keys(perDay).length;
   if (!total) return "";
   const span = Math.round((parseKey(now) - parseKey(first)) / 6048e5) + 1;
@@ -366,15 +369,21 @@ function heatHtml() {
   const left = 1.5, top = 18, W = left + cols * HEAT_STEP, H = top + 7 * HEAT_STEP;
   const labels = [0, 2, 4, 6].map(r => `<text class="ch-tick" x="0" y="${top + r * HEAT_STEP + 10}">${DAYS_SHORT[r][0]}</text>`).join("");
   let out = "";
-  let lastMonth = -1;
+  let lastMonth = -1, lastLabel = -99;
   for (let c = 0; c < cols; c++) {
-    const mon = addDays(start, 7 * c), m = addDays(mon, 6).getMonth();
-    if (m !== lastMonth && c < cols - 1) out += `<text class="ch-tick" x="${left + c * HEAT_STEP}" y="11">${MONTHS_SHORT[m]}</text>`;
+    const mon = addDays(start, 7 * c), m = addDays(mon, 6).getMonth(), lx = left + c * HEAT_STEP;
+    if (m !== lastMonth && c < cols - 1) {
+      // A month that only just shows at the left edge gives way to the next one.
+      const nextChange = c + 1 < cols && addDays(mon, 13).getMonth() !== m;
+      // Nor is a label drawn that would stick halfway out at the left edge when the newest weeks show.
+      const cut = c < cols - fit && c >= cols - fit - 2;
+      if (!(c === 0 && nextChange) && !cut && lx - lastLabel >= 28) { out += `<text class="ch-tick" x="${lx}" y="11">${MONTHS_SHORT[m]}</text>`; lastLabel = lx; }
+    }
     lastMonth = m;
     for (let r = 0; r < 7; r++) {
       const d = addDays(mon, r), k = dateKey(d), x = left + c * HEAT_STEP, y = top + r * HEAT_STEP;
       const list = perDay[k] || [], n = list.length;
-      const cls = k > today ? "out" : k < first ? "out" : `l${Math.min(3, n)}`;
+      const cls = k > today || (k < first && !n) ? "out" : `l${Math.min(3, n)}`;
       out += `<rect class="hm ${cls}${k === today ? " today" : ""}" x="${x}" y="${y}" width="${HEAT_CELL}" height="${HEAT_CELL}" rx="3"/>`;
       if (cls === "out") continue;
       const what = TYPES.map(({ id, name }) => { const i = list.filter(t => t === id).length; return i ? (i > 1 ? `${name} ×${i}` : name) : ""; }).filter(Boolean).join(", ");
@@ -382,9 +391,13 @@ function heatHtml() {
       out += `<rect class="ch-hit hm-hit" x="${x - 1.5}" y="${y - 1.5}" width="${HEAT_STEP}" height="${HEAT_STEP}" data-tip="${esc(tip)}" data-x="${x + HEAT_CELL / 2}"/>`;
     }
   }
+  // Tiles and table count the same way as the calendar: by the day each session was done.
   const weeksWith = stored.filter(k => k <= now);
-  const avg = weeksWith.filter(k => k < now).length ? (weeksWith.filter(k => k < now).reduce((n, k) => n + TYPES.reduce((m, t) => m + doneCount(state.weeks[k], t.id), 0), 0) / weeksWith.filter(k => k < now).length) : null;
-  const best = Math.max(...weeksWith.map(k => TYPES.reduce((m, t) => m + doneCount(state.weeks[k], t.id), 0)));
+  const daysOf = k => [0, 1, 2, 3, 4, 5, 6].map(i => perDay[dateKey(addDays(parseKey(k), i))] || []);
+  const inWeek = k => daysOf(k).reduce((n, l) => n + l.length, 0);
+  const over = weeksWith.filter(k => k < now);
+  const avg = over.length ? over.reduce((n, k) => n + inWeek(k), 0) / over.length : null;
+  const best = Math.max(0, ...weeksWith.map(inWeek));
   const fmt = v => (Math.round(v * 10) / 10).toString().replace(".", ",");
   return `<h2 class="label">Över tid</h2>
     <div class="heat-nums">
@@ -393,14 +406,14 @@ function heatHtml() {
       <p><b>${avg === null ? best : fmt(avg)}</b><span>${avg === null ? "bästa veckan" : "pass per vecka i snitt"}</span></p>
     </div>
     <figure class="chart heat">
-      <figcaption class="sr-only">Klara pass per dag, de senaste ${cols} veckorna</figcaption>
-      <div class="heat-row"><svg class="heat-days" width="20" height="${H}" aria-hidden="true">${labels}</svg><div class="heat-scroll"><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Kalender med klara pass per dag sedan vecka ${isoWeek(parseKey(first))}. Se tabellen för siffrorna.">${out}</svg></div></div>
+      <figcaption class="sr-only">Klara pass per dag sedan vecka ${isoWeek(parseKey(first))}. Siffrorna per dag finns i tabellen.</figcaption>
+      <div class="heat-row"><svg class="heat-days" width="20" height="${H}" aria-hidden="true">${labels}</svg><div class="heat-scroll" style="max-width:${left + fit * HEAT_STEP}px"><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true">${out}</svg></div></div>
       <div class="ch-tip" hidden><b></b><span></span></div>
-      <div class="heat-legend" aria-hidden="true">Pass per dag <i class="hm-key l0"></i>0 <i class="hm-key l1"></i>1 <i class="hm-key l2"></i>2 <i class="hm-key l3"></i>3+</div>
+      <div class="heat-legend" aria-hidden="true">Pass per dag <i class="hm-key l0"></i>0 <i class="hm-key l1"></i>1 <i class="hm-key l2"></i>2 <i class="hm-key l3"></i>3+ <i class="hm-key today"></i>idag</div>
     </figure>
     <details class="ch-table"><summary>Visa som tabell</summary><table>
-      <thead><tr><th>Vecka</th><th>Pass</th><th>Träningsdagar</th></tr></thead>
-      <tbody>${weeksWith.slice().reverse().map(k => { const mon = parseKey(k), ds = [0, 1, 2, 3, 4, 5, 6].map(i => perDay[dateKey(addDays(mon, i))] || []); return `<tr><td>${isoWeek(mon)}${k === now ? " (pågår)" : ""}</td><td>${ds.reduce((n, l) => n + l.length, 0)}</td><td>${ds.filter(l => l.length).length}</td></tr>`; }).join("")}</tbody>
+      <thead><tr><th>Vecka</th><th>Pass</th><th>Dagar</th></tr></thead>
+      <tbody>${weeksWith.slice().reverse().map(k => { const ds = daysOf(k); return `<tr><td>${isoWeek(parseKey(k))}${k === now ? " (pågår)" : ""}</td><td>${inWeek(k)}</td><td>${ds.map((l, i) => l.length ? `${DAYS_SHORT[i]}${l.length > 1 ? ` ${l.length}` : ""}` : "").filter(Boolean).join(", ") || "–"}</td></tr>`; }).join("")}</tbody>
     </table></details>`;
 }
 
