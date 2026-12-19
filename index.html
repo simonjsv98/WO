@@ -245,6 +245,16 @@ body.is-dragging, body.is-dragging * { cursor: grabbing; -webkit-user-select: no
 .note { color: var(--muted); font-size: .9rem; margin-top: 12px; }
 .sheet .link-row { display: flex; justify-content: space-between; align-items: center; min-height: 52px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); text-decoration: none; margin-top: 24px; }
 
+/* The cloud */
+.field { display: flex; flex-direction: column; gap: 4px; margin-top: 12px; font-size: .88rem; color: var(--muted); }
+.field input { min-height: 48px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font: inherit; font-size: 1rem; }
+.field input:focus { outline: 2px solid var(--violet); outline-offset: 0; border-color: transparent; }
+.cloud-status.bad { color: var(--alert); }
+.cloud-change { margin-top: 14px; }
+.cloud-change summary { cursor: pointer; color: var(--muted); font-size: .92rem; min-height: 40px; display: flex; align-items: center; }
+.cloud-banner { display: block; width: 100%; margin-top: 14px; padding: 12px 14px; border-radius: 14px; background: #FDECE8; border: 1px solid #F3C2B6; color: #8A2A16; font-size: .9rem; line-height: 1.35; }
+.cloud-banner b { font-weight: 600; }
+
 @keyframes fade-in { from { opacity: 0; } }
 @keyframes fade-out { to { opacity: 0; } }
 @keyframes sheet-in { from { transform: translateY(100%); } }

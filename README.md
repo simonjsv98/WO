@@ -15,6 +15,7 @@ Live: https://simonjsv98.github.io/WO/
 - Målen per vecka ändras under inställningarna och gäller från den här veckan.
 - Varje vecka sparas, även veckor då appen inte öppnades, och varje avbockat pass får sitt datum. Statistik över veckorna som är slut visas längst ner, med ett stapeldiagram per sort över de senaste 12 veckorna.
 - Allt sparas i webbläsaren på telefonen. Under inställningarna kan du spara en säkerhetskopia som fil och läsa in den igen.
+- Molnet: under inställningarna kan appen kopplas till ett privat GitHub-repo (till exempel `simonjsv98/weekly-data`) med en fine-grained token som bara får läsa och skriva i det repot. Då sparas allt också i filen `weekly.json` där, och hämtas tillbaka på en ny telefon eller om appen tagits bort från hemskärmen.
 
 Tidigare appar som ligger kvar bredvid:
 
