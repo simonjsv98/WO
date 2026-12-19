@@ -209,6 +209,27 @@ body.is-dragging, body.is-dragging * { cursor: grabbing; -webkit-user-select: no
 .ch-table th, .ch-table td { text-align: left; padding: 7px 4px; border-bottom: 1px solid var(--line); }
 .ch-table th { font-weight: 500; color: var(--muted); }
 .stats-hint { margin-top: 6px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.heat-nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 16px; }
+.heat-nums p { display: flex; flex-direction: column; gap: 2px; padding: 12px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); }
+.heat-nums b { font: 600 1.5rem/1.1 var(--font); font-variant-numeric: tabular-nums; }
+.heat-nums span { color: var(--muted); font-size: .8rem; line-height: 1.25; hyphens: auto; }
+.heat-row { display: flex; }
+.heat-days { flex: none; }
+.heat-scroll { flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.heat-scroll::-webkit-scrollbar { display: none; }
+.heat-scroll svg { display: block; }
+.hm.l0, .hm-key.l0 { fill: #E7E4F0; background: #E7E4F0; }
+.hm.l1, .hm-key.l1 { fill: #C4B8FC; background: #C4B8FC; }
+.hm.l2, .hm-key.l2 { fill: #8D76F8; background: #8D76F8; }
+.hm.l3, .hm-key.l3 { fill: #4A2BD9; background: #4A2BD9; }
+.hm.out { fill: none; stroke: var(--line); stroke-width: 1; }
+.hm.today { stroke: var(--ink); stroke-width: 1.5; }
+.hm-hit.on { fill: transparent; stroke: var(--ink); stroke-width: 1.5; }
+.heat .ch-tip { top: auto; bottom: calc(100% + 4px); }
+.heat-legend { display: flex; align-items: center; justify-content: flex-end; gap: 4px; margin-top: 10px; color: var(--muted); font-size: .8rem; font-variant-numeric: tabular-nums; }
+.hm-key { width: 11px; height: 11px; border-radius: 3px; display: inline-block; margin-left: 6px; }
+.heat-legend .hm-key:first-of-type { margin-left: 8px; }
 .bottom { height: calc(48px + env(safe-area-inset-bottom, 0px)); }
 .foot-link { display: block; margin-top: 28px; color: var(--muted); font-size: .9rem; text-align: center; }
 

@@ -285,7 +285,8 @@ function showTip(hit) {
   tip.hidden = false;
   fig.querySelectorAll(".ch-hit.on").forEach(h => h.classList.remove("on"));
   hit.classList.add("on");
-  const x = Number(hit.dataset.x), max = fig.clientWidth - tip.offsetWidth;
+  // In the calendar, which scrolls sideways, the square's place on screen is what counts.
+  const r = hit.getBoundingClientRect(), x = hit.closest(".heat-scroll") ? r.left + r.width / 2 - fig.getBoundingClientRect().left : Number(hit.dataset.x), max = fig.clientWidth - tip.offsetWidth;
   tip.style.left = `${Math.max(0, Math.min(max, x - tip.offsetWidth / 2))}px`;
 }
 function hideTips(fig) {
@@ -346,6 +347,63 @@ function historyHtml() {
   }).join("")}</ul>`;
 }
 
+// All training over time, at the bottom of the start page: a calendar with one square per day, darker the more
+// sessions were done that day (one hue, light to dark). Weeks run left to right, the newest at the right edge.
+// At least HEAT_MIN weeks are drawn; days before the first stored week and days still to come are empty outlines.
+const HEAT_MIN = 12, HEAT_STEP = 16, HEAT_CELL = 13;
+function heatHtml() {
+  const stored = Object.keys(state.weeks).sort();
+  if (!stored.length) return "";
+  const now = todayKey(), today = dateKey(new Date()), first = stored[0];
+  const perDay = {};
+  for (const k of stored) for (const x of state.weeks[k].sessions) if (x.done && x.doneAt) (perDay[x.doneAt] = perDay[x.doneAt] || []).push(x.type);
+  const total = Object.values(perDay).reduce((n, l) => n + l.length, 0), days = Object.keys(perDay).length;
+  if (!total) return "";
+  const span = Math.round((parseKey(now) - parseKey(first)) / 6048e5) + 1;
+  // Enough weeks to fill the width; more than fit scroll sideways, with the day letters standing still.
+  const fit = Math.floor((Math.min(600, document.documentElement.clientWidth - 40) - 20 + 3) / HEAT_STEP);
+  const cols = Math.max(HEAT_MIN, fit, span), start = addDays(parseKey(now), -7 * (cols - 1));
+  const left = 1.5, top = 18, W = left + cols * HEAT_STEP, H = top + 7 * HEAT_STEP;
+  const labels = [0, 2, 4, 6].map(r => `<text class="ch-tick" x="0" y="${top + r * HEAT_STEP + 10}">${DAYS_SHORT[r][0]}</text>`).join("");
+  let out = "";
+  let lastMonth = -1;
+  for (let c = 0; c < cols; c++) {
+    const mon = addDays(start, 7 * c), m = addDays(mon, 6).getMonth();
+    if (m !== lastMonth && c < cols - 1) out += `<text class="ch-tick" x="${left + c * HEAT_STEP}" y="11">${MONTHS_SHORT[m]}</text>`;
+    lastMonth = m;
+    for (let r = 0; r < 7; r++) {
+      const d = addDays(mon, r), k = dateKey(d), x = left + c * HEAT_STEP, y = top + r * HEAT_STEP;
+      const list = perDay[k] || [], n = list.length;
+      const cls = k > today ? "out" : k < first ? "out" : `l${Math.min(3, n)}`;
+      out += `<rect class="hm ${cls}${k === today ? " today" : ""}" x="${x}" y="${y}" width="${HEAT_CELL}" height="${HEAT_CELL}" rx="3"/>`;
+      if (cls === "out") continue;
+      const what = TYPES.map(({ id, name }) => { const i = list.filter(t => t === id).length; return i ? (i > 1 ? `${name} ×${i}` : name) : ""; }).filter(Boolean).join(", ");
+      const tip = `${n ? `${n} pass` : "Inget pass"}|${DAYS_SHORT[r]} ${d.getDate()} ${MONTHS_SHORT[d.getMonth()]}${what ? ` · ${what}` : ""}`;
+      out += `<rect class="ch-hit hm-hit" x="${x - 1.5}" y="${y - 1.5}" width="${HEAT_STEP}" height="${HEAT_STEP}" data-tip="${esc(tip)}" data-x="${x + HEAT_CELL / 2}"/>`;
+    }
+  }
+  const weeksWith = stored.filter(k => k <= now);
+  const avg = weeksWith.filter(k => k < now).length ? (weeksWith.filter(k => k < now).reduce((n, k) => n + TYPES.reduce((m, t) => m + doneCount(state.weeks[k], t.id), 0), 0) / weeksWith.filter(k => k < now).length) : null;
+  const best = Math.max(...weeksWith.map(k => TYPES.reduce((m, t) => m + doneCount(state.weeks[k], t.id), 0)));
+  const fmt = v => (Math.round(v * 10) / 10).toString().replace(".", ",");
+  return `<h2 class="label">Över tid</h2>
+    <div class="heat-nums">
+      <p><b>${total}</b><span>pass totalt</span></p>
+      <p><b>${days}</b><span>${days === 1 ? "träningsdag" : "träningsdagar"}</span></p>
+      <p><b>${avg === null ? best : fmt(avg)}</b><span>${avg === null ? "bästa veckan" : "pass per vecka i snitt"}</span></p>
+    </div>
+    <figure class="chart heat">
+      <figcaption class="sr-only">Klara pass per dag, de senaste ${cols} veckorna</figcaption>
+      <div class="heat-row"><svg class="heat-days" width="20" height="${H}" aria-hidden="true">${labels}</svg><div class="heat-scroll"><svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Kalender med klara pass per dag sedan vecka ${isoWeek(parseKey(first))}. Se tabellen för siffrorna.">${out}</svg></div></div>
+      <div class="ch-tip" hidden><b></b><span></span></div>
+      <div class="heat-legend" aria-hidden="true">Pass per dag <i class="hm-key l0"></i>0 <i class="hm-key l1"></i>1 <i class="hm-key l2"></i>2 <i class="hm-key l3"></i>3+</div>
+    </figure>
+    <details class="ch-table"><summary>Visa som tabell</summary><table>
+      <thead><tr><th>Vecka</th><th>Pass</th><th>Träningsdagar</th></tr></thead>
+      <tbody>${weeksWith.slice().reverse().map(k => { const mon = parseKey(k), ds = [0, 1, 2, 3, 4, 5, 6].map(i => perDay[dateKey(addDays(mon, i))] || []); return `<tr><td>${isoWeek(mon)}${k === now ? " (pågår)" : ""}</td><td>${ds.reduce((n, l) => n + l.length, 0)}</td><td>${ds.filter(l => l.length).length}</td></tr>`; }).join("")}</tbody>
+    </table></details>`;
+}
+
 // The start page: the week at a glance, today's sessions, the goals and the statistics.
 // The week's schedule, where sessions are moved between days, is its own view (see planHtml).
 let mode = "dash";
@@ -376,6 +434,7 @@ function dashHtml(key, monday, week, when) {
     ${when !== "past" ? goalsHtml(week) : ""}
     ${statsHtml()}
     ${historyHtml()}
+    ${heatHtml()}
     <div class="bottom"></div>
   </div></div>`;
 }
@@ -426,8 +485,11 @@ function render() {
   const scrollTop = app.dataset.mode === mode && app.dataset.week === key ? (old ? old.scrollTop : 0) : mode === "dash" ? (scrollMemo.dash || 0) : 0;
   app.dataset.week = key;
   app.dataset.mode = mode;
+  const oldHeat = app.querySelector(".heat-scroll"), heatLeft = oldHeat && oldHeat.scrollLeft < oldHeat.scrollWidth - oldHeat.clientWidth - 2 ? oldHeat.scrollLeft : null;
   app.innerHTML = mode === "plan" ? planHtml(key, monday, week, when) : dashHtml(key, monday, week, when);
   app.querySelector(".scroll").scrollTop = scrollTop;
+  const heat = app.querySelector(".heat-scroll");
+  if (heat) heat.scrollLeft = heatLeft === null ? heat.scrollWidth : heatLeft;
 }
 // The schedule is a step in the browser history, so the phone's back gesture closes it too. The view always follows
 // history.state, also after a reload or a forward swipe.
